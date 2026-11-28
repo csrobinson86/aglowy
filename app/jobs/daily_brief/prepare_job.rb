@@ -12,7 +12,7 @@ class DailyBrief::PrepareJob < ApplicationJob
       next unless plan.due? && plan.user.may_have_daily_brief?
 
       brief = DailyBrief.for(plan.user, pause_if_unseen: true)
-      brief.write(by: plan.user, first: true) if brief && plan.user.accepted_ai_terms? && brief.writings.none?
+      brief.write(by: plan.user, first: true, morning: true) if brief && plan.user.accepted_ai_terms? && brief.writings.none?
     end
   end
 end

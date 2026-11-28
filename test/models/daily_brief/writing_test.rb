@@ -298,6 +298,17 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
     assert_not Ai::Use.exists?(daily_brief_writing_id: @writing.id)
   end
 
+  test "a morning job the queue refused, on ai_batch, ends the writing failed too" do
+    refused = Object.new
+    def refused.perform_later(*) = false
+    set = ->(queue:) { assert_equal :ai_batch, queue and refused }
+
+    DailyBrief::WriteJob.stub(:set, set) { @writing.write_later(morning: true) }
+
+    assert_predicate @writing.reload, :failed?
+    assert_not Ai::Use.exists?(daily_brief_writing_id: @writing.id)
+  end
+
   test "a job Solid Queue refused ends the writing failed and is reported" do
     DailyBrief::WriteJob.stub(:perform_later, ->(*) { raise SolidQueue::Job::EnqueueError, "full" }) do
       assert_error_reported(SolidQueue::Job::EnqueueError) { @writing.write_later }

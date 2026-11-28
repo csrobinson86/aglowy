@@ -105,6 +105,14 @@ class DailyBrief::PrepareJobTest < ActiveJob::TestCase
     assert_empty users(:spouse).daily_briefs.sole.writings
   end
 
+  test "the morning writing is queued on ai_batch, with the AI preparations" do
+    @user.accept_ai_terms(understood: "1")
+
+    travel_to(central(5)) do
+      assert_enqueued_with(job: DailyBrief::WriteJob, queue: "ai_batch") { DailyBrief::PrepareJob.perform_now }
+    end
+  end
+
   test "running twice starts one writing" do
     @user.accept_ai_terms(understood: "1")
 

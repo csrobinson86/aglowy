@@ -27,7 +27,7 @@ class User::WeeklyStudyGuideTest < ActiveSupport::TestCase
       assert_no_enqueued_jobs only: StudyGuide::PrepareJob
     end
 
-    assert_enqueued_with job: StudyGuide::PrepareJob, args: [ @head ]
+    assert_enqueued_with job: StudyGuide::PrepareJob, args: [ @head ], queue: "ai_batch"
   end
 
   test "turning it on while it's on enqueues nothing more" do

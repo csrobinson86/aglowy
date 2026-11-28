@@ -13,7 +13,7 @@ class Household::MeetingPrepTest < ActiveSupport::TestCase
   test "turning it on enqueues this week's preparation, once it's committed" do
     @home.change_meeting_times(midweek_wday: 2, midweek_time: "19:00", weekend_wday: 0, weekend_time: "10:00")
 
-    assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ @home ]) { @home.enable_meeting_prep(by: users(:head)) }
+    assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ @home ], queue: "ai_batch") { @home.enable_meeting_prep(by: users(:head)) }
   end
 
   test "turning it on when it's already on enqueues nothing" do

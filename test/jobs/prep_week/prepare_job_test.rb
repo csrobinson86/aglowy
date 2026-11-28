@@ -20,7 +20,7 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
   test "prepares this week's cards for a household with Get ready on" do
     stub_provider
 
-    travel_to(MONDAY) { PrepWeek::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
 
     assert_equal STEPS, week_of(@home).cards.map(&:step)
     assert_equal users(:head), week_of(@home).chat.user
@@ -33,7 +33,7 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
     stub_provider
 
     # Tuesday at 3am, the day after Monday's try.
-    travel_to(MONDAY + 1.day) { PrepWeek::PrepareJob.perform_now }
+    travel_to(MONDAY + 1.day) { prepare_due_households }
 
     assert_requested(:post, PROVIDER, times: 1) { |request| request.body.include?("cards for: watchtower_study\\n") }
     assert_equal STEPS, week.reload.cards.map(&:step)
@@ -50,7 +50,7 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
     [ users(:grandparent), users(:outsider) ].each { it.accept_ai_terms(understood: true) }
     stub_provider
 
-    travel_to(MONDAY) { PrepWeek::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
 
     assert_not_requested :post, PROVIDER
     assert_not PrepWeek.exists?(household: [ @home, households(:parents) ], week_of: WEEK)
@@ -60,7 +60,7 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
     stub_provider
 
     # Wednesday at 3am: Tuesday's meeting is over, Sunday's is ahead.
-    travel_to(Time.utc(2026, 11, 18, 3)) { PrepWeek::PrepareJob.perform_now }
+    travel_to(Time.utc(2026, 11, 18, 3)) { prepare_due_households }
 
     assert_equal %w[ watchtower_study ], week_of(@home).cards.map(&:step)
   end
@@ -70,7 +70,7 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
     @home.change_meeting_times(midweek_wday: 2, midweek_time: "19:00", weekend_wday: 6, weekend_time: "10:00")
     stub_provider
 
-    travel_to(Time.utc(2026, 11, 22, 3)) { PrepWeek::PrepareJob.perform_now }
+    travel_to(Time.utc(2026, 11, 22, 3)) { prepare_due_households }
 
     assert_not_requested :post, PROVIDER
     assert_nil week_of(@home)
@@ -81,7 +81,7 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
     @home.update!(time_zone: "Auckland")
     stub_provider
 
-    travel_to(Time.utc(2026, 11, 15, 14)) { PrepWeek::PrepareJob.perform_now }
+    travel_to(Time.utc(2026, 11, 15, 14)) { prepare_due_households }
 
     assert_equal [ WEEK ], @home.prep_weeks.where.not(id: prep_weeks(:home_nov_9)).pluck(:week_of)
   end
@@ -91,24 +91,51 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
     stub_provider
 
     # 3am UTC is 10pm on Sunday in New York: not its hour, and still last week there. 8am UTC is 3am on Monday there.
-    travel_to(MONDAY) { PrepWeek::PrepareJob.perform_now }
-    travel_to(Time.utc(2026, 11, 16, 9)) { PrepWeek::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
+    travel_to(Time.utc(2026, 11, 16, 9)) { prepare_due_households }
     assert_not_requested :post, PROVIDER
 
-    travel_to(Time.utc(2026, 11, 16, 8)) { PrepWeek::PrepareJob.perform_now }
+    travel_to(Time.utc(2026, 11, 16, 8)) { prepare_due_households }
     assert_requested :post, PROVIDER, times: 1
     assert_equal STEPS, week_of(@home).cards.map(&:step)
   end
 
-  test "a failure for one household still prepares the next" do
-    parents = households(:parents)
-    parents.enable_meeting_helper(by: users(:grandparent))
-    parents.enable_meeting_prep(by: users(:grandparent))
-    users(:grandparent).accept_ai_terms(understood: true)
+  test "the hourly run queues one job per due household on ai_batch, and asks the AI for nothing itself" do
+    parents = with_get_ready_on_for_the_parents
+    stub_provider
+
+    travel_to(MONDAY) do
+      assert_enqueued_jobs 2, only: PrepWeek::PrepareJob do
+        assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ @home ], queue: "ai_batch") do
+          assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ parents ], queue: "ai_batch") { PrepWeek::PrepareJob.perform_now }
+        end
+      end
+    end
+
+    assert_not_requested :post, PROVIDER
+    assert_equal "default", PrepWeek::PrepareJob.new.queue_name, "the run itself is never held up behind the preparations"
+  end
+
+  test "one household whose job the queue refuses is reported, and the next is still queued" do
+    parents = with_get_ready_on_for_the_parents
+    first, second = [ @home, parents ].sort_by(&:id)
+    enqueue = queue_adapter.method(:enqueue)
+    refuse_first = ->(job) { job.arguments == [ first ] ? raise(SolidQueue::Job::EnqueueError, "full") : enqueue.call(job) }
+
+    travel_to(MONDAY) do
+      assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ second ], queue: "ai_batch") do
+        assert_error_reported(SolidQueue::Job::EnqueueError) { queue_adapter.stub(:enqueue, refuse_first) { PrepWeek::PrepareJob.perform_now } }
+      end
+    end
+  end
+
+  test "one household's job raising leaves the other households' jobs to prepare theirs" do
+    with_get_ready_on_for_the_parents
     stub_request(:post, PROVIDER).to_return(status: 500).then.to_return(**recorded_reply)
 
     travel_to(MONDAY) do
-      assert_error_reported(RubyLLM::ServerError) { PrepWeek::PrepareJob.perform_now }
+      assert_raises(RubyLLM::ServerError) { prepare_due_households }
+      perform_enqueued_jobs only: PrepWeek::PrepareJob
     end
 
     assert_requested :post, PROVIDER, times: 2
@@ -117,10 +144,7 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
   end
 
   test "with a household, it prepares only that one's week" do
-    parents = households(:parents)
-    parents.enable_meeting_helper(by: users(:grandparent))
-    parents.enable_meeting_prep(by: users(:grandparent))
-    users(:grandparent).accept_ai_terms(understood: true)
+    parents = with_get_ready_on_for_the_parents
     stub_provider
 
     # Any hour: turning Get ready on and accepting the AI terms enqueue it straight away.
@@ -148,6 +172,22 @@ class PrepWeek::PrepareJobTest < ActiveJob::TestCase
   end
 
   private
+    # The hourly run, then each household's job it queued, as the ai_batch worker runs them. Jobs the setup queued (turning
+    # Get ready on, accepting the AI terms) are dropped first.
+    def prepare_due_households
+      clear_enqueued_jobs
+      PrepWeek::PrepareJob.perform_now
+      perform_enqueued_jobs only: PrepWeek::PrepareJob
+    end
+
+    def with_get_ready_on_for_the_parents
+      households(:parents).tap do
+        it.enable_meeting_helper(by: users(:grandparent))
+        it.enable_meeting_prep(by: users(:grandparent))
+        users(:grandparent).accept_ai_terms(understood: true)
+      end
+    end
+
     def meet_on_tuesdays(household)
       household.change_meeting_times(midweek_wday: 2, midweek_time: "19:00", weekend_wday: 0, weekend_time: "10:00")
     end
