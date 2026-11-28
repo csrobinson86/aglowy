@@ -58,7 +58,7 @@ class Ai::AcceptanceTest < ActiveSupport::TestCase
   test "an adult accepting the AI terms enqueues the preparation for a household with the helper on and no game" do
     listening_game_week(households(:home))
 
-    assert_enqueued_with(job: ListeningGame::PrepareJob, args: [ households(:home) ]) do
+    assert_enqueued_with(job: ListeningGame::PrepareJob, args: [ households(:home) ], queue: "ai_batch") do
       travel_to(LISTENING_GAME_MONDAY) { users(:spouse).accept_ai_terms(understood: "1") }
     end
   end
@@ -103,8 +103,8 @@ class Ai::AcceptanceTest < ActiveSupport::TestCase
     travel_to(LISTENING_GAME_MONDAY) { users(:head).accept_ai_terms(understood: "1") }
 
     assert_enqueued_jobs 2, only: PrepWeek::PrepareJob
-    assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ households(:home) ])
-    assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ households(:parents) ])
+    assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ households(:home) ], queue: "ai_batch")
+    assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ households(:parents) ], queue: "ai_batch")
   end
 
   test "accepting enqueues no Get ready preparation where they're a child" do

@@ -46,8 +46,9 @@ class DailyBrief < ApplicationRecord
   # their plan is paused, :written with first: true once the brief has a writing of any status, :busy while one is being
   # written, and :limit at the day's 3 or the brief's 6. Every check runs under the person's lock, the one Plan#pause
   # takes, so two at once make one and can't both take the last one. The job is queued once the lock is let go: it's in
-  # another database, and a worker could otherwise start before the writing is committed (How a writing runs).
-  def write(by:, first: false)
+  # another database, and a worker could otherwise start before the writing is committed (How a writing runs). The
+  # morning job's writing waits on ai_batch with the weekly preparations; one the person asks for doesn't.
+  def write(by:, first: false, morning: false)
     writing = by.with_lock do
       reason, message = write_refusal(by, first:)
       next Writing.new(daily_brief: self).tap { it.errors.add(:base, reason, message:) } if reason
@@ -55,7 +56,7 @@ class DailyBrief < ApplicationRecord
       writings.create!(chat: Chat.new(user: by, purpose: Writing::PURPOSE), use: Ai::Use.new(user: by, purpose: Writing::PURPOSE))
     end
 
-    writing.tap { it.write_later if it.persisted? }
+    writing.tap { it.write_later(morning:) if it.persisted? }
   end
 
   # The newest written writing: what the page shows. "Another angle" adds one, and the earlier stays until the purge.

@@ -19,7 +19,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
   test "prepares this week's game for a household with the helper on" do
     stub_provider
 
-    travel_to(MONDAY) { ListeningGame::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
 
     game = game_this_week(@home)
     assert_predicate game.rounds, :any?
@@ -34,7 +34,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     users(:outsider).accept_ai_terms(understood: true)
     stub_provider
 
-    travel_to(MONDAY) { ListeningGame::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
 
     assert_requested :post, PROVIDER, times: 1
     assert_equal [ parents, @home ], ListeningGame.where(week_of: WEEK).map(&:household).sort_by(&:name)
@@ -47,18 +47,48 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     stub_provider
 
     # Wednesday at 2am: Tuesday's meeting is over.
-    travel_to(Time.utc(2026, 11, 18, 2)) { ListeningGame::PrepareJob.perform_now }
+    travel_to(Time.utc(2026, 11, 18, 2)) { prepare_due_households }
 
     assert_not_requested :post, PROVIDER
     assert_not ListeningGame.exists?(week_of: WEEK)
   end
 
-  test "a failure for one household still prepares the next" do
+  test "the hourly run queues one job per due household on ai_batch, and asks the AI for nothing itself" do
+    households(:parents).enable_meeting_helper(by: users(:grandparent))
+    stub_provider
+
+    travel_to(MONDAY) do
+      assert_enqueued_jobs 2, only: ListeningGame::PrepareJob do
+        assert_enqueued_with(job: ListeningGame::PrepareJob, args: [ @home ], queue: "ai_batch") do
+          assert_enqueued_with(job: ListeningGame::PrepareJob, args: [ households(:parents) ], queue: "ai_batch") { ListeningGame::PrepareJob.perform_now }
+        end
+      end
+    end
+
+    assert_not_requested :post, PROVIDER
+    assert_equal "default", ListeningGame::PrepareJob.new.queue_name, "the run itself is never held up behind the preparations"
+  end
+
+  test "one household whose job the queue refuses is reported, and the next is still queued" do
+    households(:parents).enable_meeting_helper(by: users(:grandparent))
+    first, second = [ @home, households(:parents) ].sort_by(&:id)
+    enqueue = queue_adapter.method(:enqueue)
+    refuse_first = ->(job) { job.arguments == [ first ] ? raise(SolidQueue::Job::EnqueueError, "full") : enqueue.call(job) }
+
+    travel_to(MONDAY) do
+      assert_enqueued_with(job: ListeningGame::PrepareJob, args: [ second ], queue: "ai_batch") do
+        assert_error_reported(SolidQueue::Job::EnqueueError) { queue_adapter.stub(:enqueue, refuse_first) { ListeningGame::PrepareJob.perform_now } }
+      end
+    end
+  end
+
+  test "one household's job raising leaves the other households' jobs to prepare theirs" do
     households(:parents).enable_meeting_helper(by: users(:grandparent))
     stub_request(:post, PROVIDER).to_return(status: 500).then.to_return(**recorded_reply)
 
     travel_to(MONDAY) do
-      assert_error_reported(RubyLLM::ServerError) { ListeningGame::PrepareJob.perform_now }
+      assert_raises(RubyLLM::ServerError) { prepare_due_households }
+      perform_enqueued_jobs only: ListeningGame::PrepareJob
     end
 
     assert_requested :post, PROVIDER, times: 2
@@ -70,7 +100,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     stub_provider
 
     travel_to(MONDAY) do
-      assert_difference(-> { ListeningGame.count }, 1) { 2.times { ListeningGame::PrepareJob.perform_now } }
+      assert_difference(-> { ListeningGame.count }, 1) { 2.times { prepare_due_households } }
     end
     assert_requested :post, PROVIDER, times: 1
   end
@@ -81,7 +111,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
       recorded_reply
     end
 
-    travel_to(MONDAY) { ListeningGame::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
 
     assert_requested :post, PROVIDER, times: 1
     assert game_this_week(@home)
@@ -93,7 +123,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
       stale = claim(created_at: 16.minutes.ago)
       stub_provider
 
-      ListeningGame::PrepareJob.perform_now
+      prepare_due_households
 
       assert game_this_week(@home)
       assert_not ListeningGame::Preparation.exists?(stale.id)
@@ -105,7 +135,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
       held = claim(created_at: 14.minutes.ago)
       stub_provider
 
-      ListeningGame::PrepareJob.perform_now
+      prepare_due_households
 
       assert_not_requested :post, PROVIDER
       assert_equal held.token, held.reload.token
@@ -120,7 +150,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
       recorded_reply
     end
 
-    travel_to(MONDAY) { ListeningGame::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
 
     assert_nil game_this_week(@home)
     assert_equal newer, ListeningGame::Preparation.sole.token
@@ -130,7 +160,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     stub_request(:post, PROVIDER).to_timeout
 
     travel_to(MONDAY) do
-      assert_error_reported(RubyLLM::ConnectionError) { ListeningGame::PrepareJob.perform_now }
+      assert_raises(RubyLLM::ConnectionError) { prepare_due_households }
     end
 
     assert_requested :post, PROVIDER, times: 1
@@ -153,7 +183,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     users(:head).ai_acceptances.delete_all
     stub_provider
 
-    travel_to(MONDAY) { ListeningGame::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
 
     assert_not_requested :post, PROVIDER
     assert_nil game_this_week(@home)
@@ -166,10 +196,11 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     end
 
     travel_to(MONDAY) do
-      ListeningGame::PrepareJob.perform_now
+      prepare_due_households
     end
 
-    assert_performed_jobs 1, only: ListeningGame::PrepareJob
+    # The household's job, and the acceptance's, which finds the fresh claim.
+    assert_performed_jobs 2, only: ListeningGame::PrepareJob
     assert_requested :post, PROVIDER, times: 1
     assert_equal users(:head), game_this_week(@home).chat.user
     assert_empty ListeningGame::Preparation.all
@@ -179,12 +210,12 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     stub_request(:post, PROVIDER).to_return(status: 500).then.to_return(**recorded_reply)
 
     travel_to(MONDAY) do
-      assert_error_reported(RubyLLM::ServerError) { ListeningGame::PrepareJob.perform_now }
+      assert_raises(RubyLLM::ServerError) { prepare_due_households }
       assert_empty ListeningGame::Preparation.all
       # A request that failed at the provider doesn't count towards the daily limit (docs/design/ai.md, safety measure 9).
       assert_empty @home.chats.where(purpose: "listening_game")
 
-      ListeningGame::PrepareJob.perform_now
+      prepare_due_households
     end
 
     assert_requested :post, PROVIDER, times: 2
@@ -199,7 +230,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     end
 
     travel_to(MONDAY) do
-      assert_error_reported(RubyLLM::ServerError) { ListeningGame::PrepareJob.perform_now }
+      assert_raises(RubyLLM::ServerError) { prepare_due_households }
     end
 
     assert_equal newer, ListeningGame::Preparation.sole.token
@@ -209,7 +240,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
   test "a reply with nothing usable leaves no claim" do
     stub_request(:post, PROVIDER).to_return(**unusable_reply)
 
-    travel_to(MONDAY) { ListeningGame::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
 
     assert_nil game_this_week(@home)
     assert_empty ListeningGame::Preparation.all
@@ -220,7 +251,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     @home.update!(time_zone: "Auckland")
     stub_provider
 
-    travel_to(Time.utc(2026, 11, 15, 13)) { ListeningGame::PrepareJob.perform_now }
+    travel_to(Time.utc(2026, 11, 15, 13)) { prepare_due_households }
 
     assert_equal [ WEEK ], @home.listening_games.where.not(id: listening_games(:home_nov_9)).pluck(:week_of)
   end
@@ -231,17 +262,17 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     stub_provider
 
     # 2am UTC is 9pm on Sunday in New York: not its hour. 7am UTC is 2am on Monday there.
-    travel_to(MONDAY) { ListeningGame::PrepareJob.perform_now }
+    travel_to(MONDAY) { prepare_due_households }
     assert_not_requested :post, PROVIDER
 
-    travel_to(Time.utc(2026, 11, 16, 7)) { ListeningGame::PrepareJob.perform_now }
+    travel_to(Time.utc(2026, 11, 16, 7)) { prepare_due_households }
     assert game_this_week(@home)
   end
 
   test "at any other hour of the household's day it does nothing" do
     stub_provider
 
-    travel_to(MONDAY + 1.hour) { ListeningGame::PrepareJob.perform_now }
+    travel_to(MONDAY + 1.hour) { prepare_due_households }
 
     assert_not_requested :post, PROVIDER
   end
@@ -252,7 +283,7 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     stub_request(:post, PROVIDER).to_return(**unusable_reply)
 
     travel_to(MONDAY) do
-      ListeningGame::PrepareJob.perform_now
+      prepare_due_households
       assert_no_difference(-> { Chat.count }) { assert_nil @home.prepare_listening_game(WEEK) }
     end
 
@@ -286,6 +317,14 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
   end
 
   private
+    # The hourly run, then each household's job it queued, as the ai_batch worker runs them. Jobs the setup queued (turning
+    # the helper on, accepting the AI terms) are dropped first.
+    def prepare_due_households
+      clear_enqueued_jobs
+      ListeningGame::PrepareJob.perform_now
+      perform_enqueued_jobs only: ListeningGame::PrepareJob
+    end
+
     def meet_on_tuesdays(household)
       household.change_meeting_times(midweek_wday: 2, midweek_time: "19:00", weekend_wday: 0, weekend_time: "10:00")
     end

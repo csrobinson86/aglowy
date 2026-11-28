@@ -227,6 +227,15 @@ class DailyBriefTest < ActiveSupport::TestCase
     assert_equal [ writing.id ], enqueued_jobs.last["arguments"]
   end
 
+  test "a writing the person asks for, first or not, is queued on default: they're watching for it" do
+    @user.accept_ai_terms(understood: "1")
+    brief = DailyBrief.for(@user)
+
+    assert_enqueued_with(job: DailyBrief::WriteJob, queue: "default") { brief.write(by: @user, first: true) }
+    brief.writings.sole.update!(status: "written", result: { "thread" => "Kept." })
+    assert_enqueued_with(job: DailyBrief::WriteJob, queue: "default") { brief.write(by: @user) }
+  end
+
   test "write refuses at 3 today in the person's time zone and allows again on a new day" do
     @user.accept_ai_terms(understood: "1")
     brief = DailyBrief.for(@user)

@@ -32,9 +32,9 @@ module DailyBrief::Writing::Writable
 
   # A job the queue refused would leave the writing writing with nothing to write it, using one of the day's requests.
   # Active Job returns false for its own EnqueueError; Solid Queue raises its own, which it doesn't rescue. Anything
-  # else ends it failed too, and is raised, as in write_now.
-  def write_later
-    finish "failed" unless DailyBrief::WriteJob.perform_later(id)
+  # else ends it failed too, and is raised, as in write_now. The morning job's writing goes on ai_batch (config/queue.yml).
+  def write_later(morning: false)
+    finish "failed" unless (morning ? DailyBrief::WriteJob.set(queue: :ai_batch) : DailyBrief::WriteJob).perform_later(id)
   rescue SolidQueue::Job::EnqueueError => error
     Rails.error.report(error)
     finish "failed"

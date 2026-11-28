@@ -392,6 +392,7 @@ end
   notification.deliver_later
   ```
 - A recurring job that loops over records uses `each_reporting_failures`. `ApplicationJob` discards a job whose record was deleted.
+- Long AI batch work runs one job per record on the `ai_batch` queue. A new queue must be added to a worker in `config/queue.yml`.
 
 ---
 

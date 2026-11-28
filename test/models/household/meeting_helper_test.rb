@@ -5,7 +5,7 @@ class Household::MeetingHelperTest < ActiveSupport::TestCase
 
   # docs/design/listening-game.md, When it runs.
   test "turning the helper on enqueues the preparation, once it's committed" do
-    assert_enqueued_with(job: ListeningGame::PrepareJob, args: [ households(:home) ]) do
+    assert_enqueued_with(job: ListeningGame::PrepareJob, args: [ households(:home) ], queue: "ai_batch") do
       households(:home).enable_meeting_helper(by: users(:head))
     end
   end
