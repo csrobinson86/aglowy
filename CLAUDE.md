@@ -374,6 +374,7 @@ end
 - AI output is untrusted text: escape it, never `html_safe`.
 - Streaming responses via RubyLLM's built-in streaming support.
 - AI configuration in `config/initializers/ruby_llm.rb`. Tests never call a provider.
+- A feature that asks the AI in the background includes `Ai::Requestable` and defines its hooks. Never copy the request steps.
 
 ---
 

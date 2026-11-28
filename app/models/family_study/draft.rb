@@ -22,6 +22,8 @@ class FamilyStudy::Draft < ApplicationRecord
   validates :length_minutes, inclusion: { in: LENGTHS }
 
   scope :counted, -> { where(status: COUNTED_STATUSES) }
+  # While it's being asked (Ai::Requestable).
+  scope :in_progress, -> { drafting }
 
   # How many drafts a household may make in a day (docs/design/ai.md, safety measure 9).
   def self.daily_limit = Ai::Purpose.find(PURPOSE).daily_limit
@@ -39,7 +41,7 @@ class FamilyStudy::Draft < ApplicationRecord
       end
     end
 
-    draft.tap { it.write_later if it.persisted? }
+    draft.tap { it.request_later if it.persisted? }
   end
 
   def stop

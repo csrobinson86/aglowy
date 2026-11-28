@@ -301,7 +301,7 @@ The checks, in order:
 - refuses with `:busy` while a writing of this brief is `writing`
 - makes the writing (`writing`) with its own chat and its `Ai::Use`
 
-After the lock block returns it calls `write_later`. `DailyBrief::WriteJob` → `writing.write_now`, the same five steps as `FamilyStudy::Draft#write_now`: moderation; `chat.ask_within_purpose` with progress lines only; the checks; the final status with a conditional update that applies only while `writing`; one broadcast of the result.
+After the lock block returns it calls `write_later`. `DailyBrief::WriteJob` → `writing.write_now`, the same five steps as `FamilyStudy::Draft#request_now`: moderation; `chat.ask_within_purpose` with progress lines only; the checks; the final status with a conditional update that applies only while `writing`; one broadcast of the result.
 
 What counts, a refused job, a job that raises, Stop, and the accepted gap are exactly as in `docs/design/meeting-parts.md`, When a request doesn't finish: `failed` and `flagged` delete the use, every other status keeps it, and whichever ending is written first stands.
 

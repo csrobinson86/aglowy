@@ -1,4 +1,4 @@
-# Writing a daily brief in the background (docs/design/daily-brief.md, How a writing runs), in FamilyStudy::Draft#write_now's
+# Writing a daily brief in the background (docs/design/daily-brief.md, How a writing runs), in FamilyStudy::Draft#request_now's
 # five steps: moderation, then the AI under its purpose, then the checks in The reply before anyone sees a word of it,
 # then the final status, written only while writing. Before each request it sends, a short read under the person's lock
 # makes sure the plan isn't paused and the writing hasn't been stopped (Trap 12); the lock is never held across a request.

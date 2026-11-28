@@ -175,10 +175,10 @@ If the provider fails, the panel goes back to Describe with their text kept and 
 | `sources` | jsonb | not null, default `[]` | `[{url, title}]` that passed `Ai::SourceLink` |
 
 - `household.family_study_drafts.counted_today` counts `drafting`, `drafted`, `off_topic`, `stopped` and `discarded` drafts created since midnight in the household's time zone. `failed` and `flagged` don't count. Discarding never deletes a draft, so it can't give back a used draft; the 7-day purge deletes it.
-- The reply schema: `off_topic` (boolean), `title`, `opening` (`scripture`, `question`), `points` (2 to 4, each `heading`, `scripture`, `question`), `children` (one activity, only when `young_children`), `closing`. All strings, each 300 characters at most.
-- `draft.write_later` enqueues `FamilyStudy::WriteDraftJob`, which calls `draft.write_now`:
-  1. moderation (`flagged` if it fails)
-  2. `chat.ask_within_purpose`, broadcasting **progress lines only** to the draft's stream, and returning early if the draft was `stopped`
+- The reply schema: `off_topic` (boolean), `title`, `opening` (`scripture`, `question`), `points` (2 to 4, each `heading`, `scripture`, `question`), `children` (one activity, only when `young_children`), `closing`. All strings, each 300 characters at most. The schema only describes that: a field that isn't a string, or is longer, is dropped, and the fields beside it stay.
+- `draft.request_later` enqueues `FamilyStudy::WriteDraftJob`, which calls `draft.request_now` (`Ai::Requestable`, `docs/design/ai.md`, The request):
+  1. moderation (`flagged` if it fails), then a check that the draft wasn't stopped meanwhile
+  2. `chat.ask_within_purpose`, broadcasting **progress lines only** to the draft's stream, and returning early if the draft was `stopped`, noticed within a second
   3. the checks in `docs/design/ai.md` (off topic, scriptures, copy check, source links)
   4. the final status (`drafted`, `off_topic` or `failed`) and the outline, written with a conditional update that applies only while the draft is still `drafting`. A draft stopped during the checks stays `stopped` and is never shown
   5. only then, and only if step 4's conditional update changed the row and the draft's status is still the one this job wrote (re-read just before broadcasting), one broadcast that replaces the panel with the checked draft (or the refusal, or the failure). A draft stopped or discarded in between never replaces the panel
@@ -188,7 +188,7 @@ If the provider fails, the panel goes back to Describe with their text kept and 
 
 | What | Route | Notes |
 | --- | --- | --- |
-| Start a draft | `POST /:household_id/family_studies/drafts` (`FamilyStudies::DraftsController#create`) | Checks the person accepted the AI terms, the policy and the limit inside the household lock, then creates the draft and its chat and calls `write_later`. Responds with a Turbo Stream that shows the Drafting state |
+| Start a draft | `POST /:household_id/family_studies/drafts` (`FamilyStudies::DraftsController#create`) | Checks the person accepted the AI terms, the policy and the limit inside the household lock, then creates the draft and its chat and calls `request_later`. Responds with a Turbo Stream that shows the Drafting state |
 | The panel for a draft | `GET /:household_id/family_studies/drafts/:id` | Found through `Current.user.family_study_drafts` in `Current.household`, so someone else's draft is a 404. For a reload while drafting |
 | Stop or discard | `DELETE /:household_id/family_studies/drafts/:id` | Drafting: sets `stopped`. Otherwise: sets `discarded` (never deletes, so the day's count holds). Shows the Describe state |
 | Accept the AI terms | `POST /ai_acceptance` | `docs/design/ai.md` |
