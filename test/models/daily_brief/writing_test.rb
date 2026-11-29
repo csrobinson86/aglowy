@@ -75,11 +75,12 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
     assert_equal 3, @user.daily_brief_writings_left_today
   end
 
-  test "a provider error ends failed and deletes the use" do
-    write(->(*, **) { raise RubyLLM::OverloadedError, "Overloaded" })
+  test "a provider error ends failed, deletes the use, and is reported once with the purpose and the writing" do
+    reports = capture_error_reports(RubyLLM::OverloadedError) { write(->(*, **) { raise RubyLLM::OverloadedError, "Overloaded" }) }
 
     assert_predicate @writing.reload, :failed?
     assert_not Ai::Use.exists?(daily_brief_writing_id: @writing.id)
+    assert_equal [ { purpose: "daily_brief", record: @writing.to_gid.to_s } ], reports.map { it.context.slice(:purpose, :record) }
   end
 
   test "any other error fails the writing, deletes its use and is raised so it's seen" do
@@ -266,16 +267,55 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
     assert_equal 1, broadcasts.count { it["action"] == "refresh" }, "only Stop's"
   end
 
+  # The setup's travel_to holds the clock still, so only travel moves it on.
   test "Stop while the reply streams ends the request there, and nothing is broadcast but the progress" do
     ask = lambda do |*, stream:, **|
+      stream.call(chunk("{\"thread\""))
       @writing.stop
-      stream.call(RubyLLM::Chunk.new(role: :assistant, content: "{\"thread\""))
+      travel 1.second
+      stream.call(chunk(": \"Patience"))
       flunk "the request went on after Stop"
+    end
+
+    broadcasts = capture_turbo_stream_broadcasts(@writing) { write(ask) }
+
+    assert_predicate @writing.reload, :stopped?
+    assert Ai::Use.exists?(daily_brief_writing_id: @writing.id)
+    assert_equal %w[ update refresh ], broadcasts.map { it["action"] }, "the progress line, then Stop's refresh"
+  end
+
+  test "chunks within a second look for a Stop once, and the first chunk a second later looks again" do
+    stop_checks = /SELECT 1 AS one FROM "daily_brief_writings"/
+    ask = lambda do |*, stream:, **|
+      assert_queries_match(stop_checks, count: 1) { 3.times { stream.call(chunk("{\"thread\"")) } }
+      travel 1.second
+      assert_queries_match(stop_checks, count: 1) { 2.times { stream.call(chunk(": \"Patience")) } }
+      saved_reply
     end
 
     write(ask)
 
+    assert_predicate @writing.reload, :written?
+  end
+
+  test "a pause while the reply streams is noticed at the first chunk a second later: stopped, its use kept, nothing saved" do
+    chunks_streamed = 0
+    ask = lambda do |*, stream:, **|
+      stream.call(chunk("{\"thread\""))
+      @plan.pause(reason: "chosen")
+      stream.call(chunk(": \"Patience"))
+      chunks_streamed = 2
+      travel 1.second
+      stream.call(chunk(" is..."))
+      chunks_streamed = 3
+      saved_reply
+    end
+
+    write(ask)
+
+    assert_equal 2, chunks_streamed, "the chunk within the second went on; the next one after it stopped"
     assert_predicate @writing.reload, :stopped?
+    assert_nil @writing.result
     assert Ai::Use.exists?(daily_brief_writing_id: @writing.id)
   end
 
@@ -287,12 +327,12 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
     assert_equal({ "thread" => "Kept." }, @writing.reload.result)
   end
 
-  test "write_later queues the job with the writing's id" do
-    assert_enqueued_with(job: DailyBrief::WriteJob, args: [ @writing.id ]) { @writing.write_later }
+  test "request_later queues the job with the writing's id" do
+    assert_enqueued_with(job: DailyBrief::WriteJob, args: [ @writing.id ]) { @writing.request_later }
   end
 
   test "a job the queue refused ends the writing failed and gives its use back" do
-    DailyBrief::WriteJob.stub(:perform_later, false) { @writing.write_later }
+    DailyBrief::WriteJob.stub(:perform_later, false) { @writing.request_later }
 
     assert_predicate @writing.reload, :failed?
     assert_not Ai::Use.exists?(daily_brief_writing_id: @writing.id)
@@ -303,7 +343,7 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
     def refused.perform_later(*) = false
     set = ->(queue:) { assert_equal :ai_batch, queue and refused }
 
-    DailyBrief::WriteJob.stub(:set, set) { @writing.write_later(morning: true) }
+    DailyBrief::WriteJob.stub(:set, set) { @writing.request_later(queue: :ai_batch) }
 
     assert_predicate @writing.reload, :failed?
     assert_not Ai::Use.exists?(daily_brief_writing_id: @writing.id)
@@ -311,7 +351,7 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
 
   test "a job Solid Queue refused ends the writing failed and is reported" do
     DailyBrief::WriteJob.stub(:perform_later, ->(*) { raise SolidQueue::Job::EnqueueError, "full" }) do
-      assert_error_reported(SolidQueue::Job::EnqueueError) { @writing.write_later }
+      assert_error_reported(SolidQueue::Job::EnqueueError) { @writing.request_later }
     end
 
     assert_predicate @writing.reload, :failed?
@@ -319,7 +359,7 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
 
   test "any other error queueing the job ends the writing failed, gives its use back and is raised" do
     DailyBrief::WriteJob.stub(:perform_later, ->(*) { raise ArgumentError, "unexpected" }) do
-      assert_raises(ArgumentError) { @writing.write_later }
+      assert_raises(ArgumentError) { @writing.request_later }
     end
 
     assert_predicate @writing.reload, :failed?
@@ -359,13 +399,13 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
   end
 
   private
-    # Runs write_now with moderation and the AI stubbed: +answer+ is the Ai::Reply, or a lambda standing in for
+    # Runs request_now with moderation and the AI stubbed: +answer+ is the Ai::Reply, or a lambda standing in for
     # Chat#ask_within_purpose; +flagged+ is moderation's answer, or a lambda for it.
     def write(answer, flagged: false)
       ask = answer.is_a?(Proc) ? answer : ->(*, **) { answer }
 
       Ai::Moderation.stub(:flagged?, flagged) do
-        @writing.chat.stub(:ask_within_purpose, ask) { @writing.write_now }
+        @writing.chat.stub(:ask_within_purpose, ask) { @writing.request_now }
       end
     end
 
@@ -380,6 +420,10 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
 
       Ai::Reply.new(Message.new(parsed:, citations: cited.select { web_sources.(results).map(&:url).include?(it.url) } + citations,
                                 web_sources: web_sources.(results)))
+    end
+
+    def chunk(content)
+      RubyLLM::Chunk.new(role: :assistant, content: content)
     end
 
     def row(**changes)

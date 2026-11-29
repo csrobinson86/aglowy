@@ -1,11 +1,11 @@
-# Writing a daily brief in the background (docs/design/daily-brief.md, How a writing runs), in FamilyStudy::Draft#request_now's
-# five steps: moderation, then the AI under its purpose, then the checks in The reply before anyone sees a word of it,
-# then the final status, written only while writing. Before each request it sends, a short read under the person's lock
-# makes sure the plan isn't paused and the writing hasn't been stopped (Trap 12); the lock is never held across a request.
-# Only progress lines stream while it runs, never the reply's text, and a written ending refreshes the brief's page
-# (Trap 9).
+# Writing a daily brief in the background (docs/design/daily-brief.md, How a writing runs) through Ai::Requestable: its
+# hooks, and the checks in The reply before anyone sees a word of it. Before each request it sends, a short read under
+# the person's lock makes sure the plan isn't paused and the writing hasn't been stopped (Trap 12); the lock is never held
+# across a request. A pause stops the writing, so while the reply streams it's noticed as a Stop is. Only progress lines
+# stream while it runs, never the reply's text, and a written ending refreshes the brief's page (Trap 9).
 module DailyBrief::Writing::Writable
   extend ActiveSupport::Concern
+  include Ai::Requestable
 
   # Every string in the reply (docs/design/daily-brief.md, The reply). The schema only describes it.
   TEXT_MAX = 300
@@ -30,40 +30,10 @@ module DailyBrief::Writing::Writable
   # The brief's own sections, two of which, with the thread, make a writing (check 5).
   BRIEF_SECTIONS = %w[ daily_text reading quality appreciation focus faith ].freeze
 
-  # A job the queue refused would leave the writing writing with nothing to write it, using one of the day's requests.
-  # Active Job returns false for its own EnqueueError; Solid Queue raises its own, which it doesn't rescue. Anything
-  # else ends it failed too, and is raised, as in write_now. The morning job's writing goes on ai_batch (config/queue.yml).
-  def write_later(morning: false)
-    finish "failed" unless (morning ? DailyBrief::WriteJob.set(queue: :ai_batch) : DailyBrief::WriteJob).perform_later(id)
-  rescue SolidQueue::Job::EnqueueError => error
-    Rails.error.report(error)
-    finish "failed"
-  rescue
-    finish "failed"
-    raise
-  end
-
-  def write_now
-    return unless may_send?
-    return finish("flagged") if Ai::Moderation.flagged?(purpose.typed_text(daily_brief))
-    return unless may_send?
-
-    reply = catch(:stopped) { chat.ask_within_purpose(purpose.sent_text(daily_brief), stream: ->(chunk) { streamed(chunk) }) }
-    return unless reply
-
-    progress :checking, pages: reply.search_results.size
-    reply.off_topic? ? finish("off_topic") : finish_checked(reply)
-  rescue *Ai::PROVIDER_ERRORS
-    finish "failed"
-  rescue
-    finish "failed"
-    raise
-  end
-
   private
-    def purpose
-      @purpose ||= Ai::Purpose.find(chat.purpose)
-    end
+    def request_job = DailyBrief::WriteJob
+    def typed_text = purpose.typed_text(daily_brief)
+    def sent_text = purpose.sent_text(daily_brief)
 
     # Still writing, and the person's plan isn't paused, read under the lock Plan#pause takes. Otherwise it ends stopped,
     # if nothing else ended it first, and nothing is sent.
@@ -72,22 +42,12 @@ module DailyBrief::Writing::Writable
       sendable || stop.then { false }
     end
 
-    # Never the chunk's text, which is unchecked. A Stop, or a pause, which stops the writing, ends the request here.
-    def streamed(chunk)
-      throw :stopped unless self.class.writing.exists?(id)
-      return if @streaming || chunk.content.blank?
-
-      @streaming = true
-      progress :writing
-    end
-
     # Off topic is settled before this. Then the checks in order (docs/design/daily-brief.md, The reply): copies and
     # links, references, the day's text only when its page is among the sources, and the thread and two sections.
     def finish_checked(reply)
       fields = Ai::ScriptureFilter.new(scripture_fields: REFERENCE_FIELDS, list_fields: REFERENCE_LISTS).keep(fields_from(reply.parsed))
-      fields, _removed = Ai::CopyCheck.clean(fields, citations: reply.sources, overlap_words: purpose.copy_overlap_words, quote_max_words: purpose.quote_max_words)
-      fields = without_empty(fields)
-      sources = Ai::SourceLink.keep(reply.sources, search_results: reply.search_results, allowed_hosts: purpose.allowed_hosts)
+      fields = without_empty(copy_checked(fields, reply))
+      sources = kept_sources(reply)
       fields.delete("daily_text") unless sources.any? { it[:url] == daily_brief.daily_text_url }
       return finish("failed") if fields["thread"].blank? || (fields.keys & BRIEF_SECTIONS).size < 2
 
@@ -143,17 +103,9 @@ module DailyBrief::Writing::Writable
       end
     end
 
-    # Applies only while the writing is still writing, so a Stop or a pause holds, and a failed or flagged one gives back
-    # its use in the same transaction, so whichever ending comes first stands and the use follows it. Only an ending
-    # this wrote refreshes the page, which then shows the brief as it is: a Stop already redrew it.
-    def finish(status, result: nil, sources: [])
-      written = transaction do
-        (self.class.writing.where(id: id).update_all(status: status, result: result, sources: sources, updated_at: Time.current) == 1).tap do
-          use&.delete if it && status.in?(self.class::UNCOUNTED_STATUSES)
-        end
-      end
-
-      broadcast_refresh_to self if written
+    # The page then shows the brief as it is. A Stop already redrew it, and the job it stopped writes no ending.
+    def broadcast_finished
+      broadcast_refresh_to self
     end
 
     # The progress lines, at +step+, to the writing's own stream (turbo_stream_from the writing), never a household's.

@@ -5,8 +5,6 @@ class DailyBrief::Writing < ApplicationRecord
   include Writable
 
   PURPOSE = "daily_brief".freeze
-  # The ones that give back their use (docs/design/ai.md, safety measure 9).
-  UNCOUNTED_STATUSES = %w[ flagged failed ].freeze
   # The ones the page explains with a Banner, over the parts from the plan.
   UNWRITTEN_STATUSES = %w[ failed flagged off_topic stopped ].freeze
 
@@ -18,6 +16,8 @@ class DailyBrief::Writing < ApplicationRecord
 
   # Keep in step with the daily_brief_writings_status_check constraint.
   enum :status, %w[ writing written off_topic flagged failed stopped ].index_by(&:itself), validate: true
+
+  scope :in_progress, -> { writing }
 
   encrypts :result
 

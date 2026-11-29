@@ -56,7 +56,7 @@ class DailyBrief < ApplicationRecord
       writings.create!(chat: Chat.new(user: by, purpose: Writing::PURPOSE), use: Ai::Use.new(user: by, purpose: Writing::PURPOSE))
     end
 
-    writing.tap { it.write_later(morning:) if it.persisted? }
+    writing.tap { it.request_later(queue: (:ai_batch if morning)) if it.persisted? }
   end
 
   # The newest written writing: what the page shows. "Another angle" adds one, and the earlier stays until the purge.
