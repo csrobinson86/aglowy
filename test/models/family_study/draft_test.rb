@@ -111,6 +111,15 @@ class FamilyStudy::DraftTest < ActiveSupport::TestCase
     assert_equal 0, @household.family_study_drafts.counted_today.count
   end
 
+  test "start marks the draft failed when queueing its job raises anything else, and raises it" do
+    assert_raises(ActiveRecord::ConnectionNotEstablished) do
+      FamilyStudy::WriteDraftJob.stub(:perform_later, ->(*) { raise ActiveRecord::ConnectionNotEstablished, "queue database is down" }) { start }
+    end
+
+    assert_predicate @household.family_study_drafts.order(:id).last, :failed?
+    assert_equal 0, @household.family_study_drafts.counted_today.count
+  end
+
   test "start refuses the 11th draft of the day with a :limit error and creates nothing" do
     10.times { family_study_draft(status: "drafted") }
 

@@ -26,7 +26,7 @@ class FamilyStudy::Draft::WriteTest < ActiveSupport::TestCase
     @draft.stop
 
     Ai::Moderation.stub(:flagged?, ->(*) { flunk "moderation was called" }) do
-      @draft.chat.stub(:ask_within_purpose, ->(*, **) { flunk "the AI was called" }) { @draft.write_now }
+      @draft.chat.stub(:ask_within_purpose, ->(*, **) { flunk "the AI was called" }) { @draft.request_now }
     end
 
     assert_predicate @draft.reload, :stopped?
@@ -84,11 +84,24 @@ class FamilyStudy::Draft::WriteTest < ActiveSupport::TestCase
     assert_nil @draft.outline
   end
 
-  test "provider error: failed" do
-    write(->(*, **) { raise RubyLLM::OverloadedError, "Overloaded" })
+  test "provider error: failed, and reported once with the purpose and the draft, never the prompt" do
+    reports = capture_error_reports(RubyLLM::OverloadedError) { write(->(*, **) { raise RubyLLM::OverloadedError, "Overloaded" }) }
 
     assert_predicate @draft.reload, :failed?
     assert_nil @draft.outline
+    assert_equal [ { purpose: "family_study_draft", record: @draft.to_gid.to_s } ], reports.map { it.context.slice(:purpose, :record) }
+    assert_not_includes reports.sole.context.to_s, "Prayer"
+  end
+
+  test "a draft stopped while moderation runs never reaches the AI, past the query cache" do
+    stopped_meanwhile = ->(*) { stop_from_another_process
+                                false }
+
+    Ai::Moderation.stub(:flagged?, stopped_meanwhile) do
+      @draft.chat.stub(:ask_within_purpose, ->(*, **) { flunk "the AI was called" }) { @draft.request_now }
+    end
+
+    assert_predicate @draft.reload, :stopped?
   end
 
   test "a reply that isn't a JSON object: failed" do
@@ -104,10 +117,12 @@ class FamilyStudy::Draft::WriteTest < ActiveSupport::TestCase
   end
 
   test "stopped mid-stream: stays stopped, with no outline" do
+    freeze_time
     streamed_to_the_end = false
     ask = lambda do |*, stream:|
       stream.call(chunk(CHUNKS.first))
       FamilyStudy::Draft.find(@draft.id).stop
+      travel 1.second
       stream.call(chunk(CHUNKS.last))
       streamed_to_the_end = true
       reply
@@ -118,6 +133,55 @@ class FamilyStudy::Draft::WriteTest < ActiveSupport::TestCase
     assert_not streamed_to_the_end
     assert_predicate @draft.reload, :stopped?
     assert_nil @draft.outline
+  end
+
+  test "chunks within a second look for a Stop once, and the first chunk a second later looks again" do
+    freeze_time
+    stop_checks = /SELECT 1 AS one FROM "family_study_drafts"/
+    ask = lambda do |*, stream:|
+      assert_queries_match(stop_checks, count: 1) { 3.times { stream.call(chunk(CHUNKS.first)) } }
+      travel 1.second
+      assert_queries_match(stop_checks, count: 1) { 2.times { stream.call(chunk(CHUNKS.last)) } }
+      reply
+    end
+
+    write(ask)
+
+    assert_predicate @draft.reload, :drafted?
+  end
+
+  test "a Stop pressed between two checks is noticed at the next one, past the query cache" do
+    freeze_time
+    chunks_streamed = 0
+    ask = lambda do |*, stream:|
+      stream.call(chunk(CHUNKS.first))
+      stop_from_another_process
+      stream.call(chunk(CHUNKS.last))
+      chunks_streamed = 2
+      travel 1.second
+      stream.call(chunk(CHUNKS.last))
+      chunks_streamed = 3
+      reply
+    end
+
+    write(ask)
+
+    assert_equal 2, chunks_streamed, "the chunk within the second went on; the next one after it stopped"
+    assert_predicate @draft.reload, :stopped?
+    assert_nil @draft.outline
+  end
+
+  test "a field that isn't a string, or is over 300 characters, is dropped, and the fields beside it stay" do
+    points = reply.parsed["points"].deep_dup.tap { it.first["question"] = [ "Why?" ] }
+    write(reply(title: "T" * 301, opening: "Philippians 4:6, 7", points:))
+
+    outline = @draft.reload.outline
+    assert_predicate @draft, :drafted?
+    assert_equal "", outline["title"]
+    assert outline["opening"].values.all?(&:blank?)
+    assert_equal [ "", "How does it feel to know Jehovah cares?" ], outline["points"].first(2).pluck("question")
+    assert_equal "Jehovah listens to each of us", outline["points"].first["heading"]
+    assert_equal "Choose one thing to thank Jehovah for each day this week.", outline["closing"]
   end
 
   test "stopped after the reply arrived but before the final write: stays stopped, with no outline and no result broadcast" do
@@ -167,24 +231,28 @@ class FamilyStudy::Draft::WriteTest < ActiveSupport::TestCase
   end
 
   test "discarded between the final write and the broadcast: no result broadcast" do
-    reload = @draft.method(:reload)
-    @draft.stub(:reload, -> { FamilyStudy::Draft.find(@draft.id).discard
-                              reload.call }) do
-      write(reply)
+    discarded = false
+    discard_after_the_final_write = lambda do |*, payload|
+      next if discarded || !payload[:sql].start_with?('UPDATE "family_study_drafts" SET "status"')
+
+      discarded = true
+      FamilyStudy::Draft.find(@draft.id).discard
     end
 
-    assert_predicate @draft, :discarded?
+    ActiveSupport::Notifications.subscribed(discard_after_the_final_write, "sql.active_record") { write(reply) }
+
+    assert_predicate @draft.reload, :discarded?
     assert_empty streamed("replace")
   end
 
   private
-    # Runs write_now with moderation and the AI stubbed: +answer+ is the Ai::Reply, or a lambda standing in for
+    # Runs request_now with moderation and the AI stubbed: +answer+ is the Ai::Reply, or a lambda standing in for
     # Chat#ask_within_purpose. No test calls a provider.
     def write(answer, flagged: false)
       ask = answer.is_a?(Proc) ? answer : ->(*, **) { answer }
 
       Ai::Moderation.stub(:flagged?, flagged) do
-        @draft.chat.stub(:ask_within_purpose, ask) { @draft.write_now }
+        @draft.chat.stub(:ask_within_purpose, ask) { @draft.request_now }
       end
     end
 
@@ -214,6 +282,12 @@ class FamilyStudy::Draft::WriteTest < ActiveSupport::TestCase
 
     def point(heading, scripture, question)
       { heading: heading, scripture: scripture, question: question }
+    end
+
+    # A Stop pressed in another process: written past Active Record, so this connection's query cache isn't cleared,
+    # as nothing the job does would clear it.
+    def stop_from_another_process
+      FamilyStudy::Draft.connection.raw_connection.exec_params("UPDATE family_study_drafts SET status = 'stopped' WHERE id = $1", [ @draft.id ])
     end
 
     def chunk(content)

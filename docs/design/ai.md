@@ -80,6 +80,16 @@ A record, not a boolean (state as records): `user_id`, `version` (integer), `cre
 - Acceptance belongs to the person, so it follows them across households, like the rest of their personal settings.
 - Every AI controller action checks `Current.user.accepted_ai_terms?` and refuses (403) without it. The UI hides the prompt until then, but the server doesn't trust the UI.
 
+### The request: `Ai::Requestable`
+
+Every feature that asks the AI in the background runs the same steps from `app/models/concerns/ai/requestable.rb`. A change to how Aglowy asks, checks a Stop or ends a request lands there once. Family study drafts use it; meeting part drafts, daily brief writings and personal study answers move onto it in #460–#462.
+
+- `request_later` queues the feature's job. A queue that refuses it (`perform_later` returns false, or Solid Queue raises `SolidQueue::Job::EnqueueError`, which is reported) ends the request `failed`, so it doesn't count. Anything else raised while queueing ends it `failed` too, and is raised.
+- `request_now`: nothing unless it's still in progress; moderation of what the person typed (`flagged`); in progress again, so a Stop pressed while moderation ran holds; `Chat#ask_within_purpose` with progress lines only; then off topic, or the feature's own checks and ending. A provider error ends it `failed` and is reported with the purpose and the record's GlobalID, never the prompt or the reply. Anything else ends it `failed` and is raised.
+- **A Stop is noticed within a second.** While the reply streams, the request looks for a Stop at the first chunk and then at most once a second, not on every chunk. Each look reads past the query cache, which a job has on: the Stop comes from another process, and nothing the request writes while it streams would clear the cache.
+- `finish` writes the ending only while the record is still in progress (Traps), gives back a `flagged` or `failed` request's `Ai::Use` in the same transaction, and broadcasts only an ending it wrote that's still standing when re-read.
+- **Each feature defines** `scope :in_progress` (`drafting`, `writing` or `asking`), `request_job`, `chat`, `typed_text` (for moderation), `sent_text` (inside the marked block, safety measure 7), `finish_checked(reply)` (its checks, then its ending), `broadcast_finished` and `progress(step, pages:)`. It may override `may_send?` (the daily brief adds its pause check) and `give_back_use` (family study drafts, which count by status and have no `Ai::Use`, give back nothing). Field shaping stays with each feature, since each reply is different.
+
 ## Safety measures
 
 Every AI feature has all of these. A feature's design doc only adds to them.
@@ -117,7 +127,7 @@ Every AI feature has all of these. A feature's design doc only adds to them.
 - **Count each limit from midnight to midnight in its purpose's time zone, under its lock:** the household's time zone and lock for family study drafts; the person's time zone (or, when they haven't set one, a stable fallback: their oldest active membership's household, else UTC; never the household of the current request) and the person's lock for personal study.
 - **Don't log prompts or replies.** Add `prompt`, `content` and `outline` to `filter_parameters`, and never write them in job arguments: jobs receive record ids only.
 - **Stream progress, never unchecked reply text.** While a request runs, the panel shows only progress lines (searching, writing, checking). The reply appears once the checks in safety measures 1, 4 and 5 have passed. Progress goes on a signed stream name for that record (`turbo_stream_from @draft`), never on a household-wide stream.
-- **A finished job never overrides Stop.** Write the final status with a conditional update (`where(status: "drafting")`), so a draft stopped while the job was checking stays `stopped` and is never shown.
+- **A finished job never overrides Stop.** Write the final status with a conditional update (`where(status: "drafting")`, `Ai::Requestable#finish`), so a draft stopped while the job was checking stays `stopped` and is never shown.
 - **Tests never call a provider.** Stub `Chat#ask_within_purpose` (or RubyLLM's chat object) with Minitest's `stub`, using saved replies in `test/fixtures/files/ai/`. CI has no AI keys.
 
 ## States each story checks

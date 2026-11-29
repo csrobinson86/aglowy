@@ -1,4 +1,4 @@
-# Writing a draft in the background (docs/design/meeting-parts.md, How a request runs), in FamilyStudy::Draft#write_now's
+# Writing a draft in the background (docs/design/meeting-parts.md, How a request runs), in FamilyStudy::Draft#request_now's
 # five steps: moderation, then the AI under its purpose, then the checks in docs/design/ai.md before anyone sees a word
 # of the reply, then the final status, written only while drafting, and one broadcast. Only progress lines stream while
 # it runs. Every ending is written with that conditional update, and a failed or flagged one gives back its use in the

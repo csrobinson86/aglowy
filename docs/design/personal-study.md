@@ -99,7 +99,7 @@ One question and its answer.
   - refuses with `:limit` at 30
   - refuses with `:not_allowed` unless `may_ask_study_ai?` and `accepted_ai_terms?`
   - otherwise creates the question (`asking`) and calls `answer_later`
-- `PersonalStudy::AnswerQuestionJob` → `question.answer_now`, the same shape as `FamilyStudy::Draft#write_now` (`docs/design/family-studies.md`):
+- `PersonalStudy::AnswerQuestionJob` → `question.answer_now`, the same shape as `FamilyStudy::Draft#request_now` (`docs/design/family-studies.md`):
   1. moderation
   2. `chat.ask_within_purpose`, with **progress lines only** broadcast to the question's own stream
   3. the checks (off topic, copy check, `Ai::SourceLink`, references)
