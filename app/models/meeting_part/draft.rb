@@ -10,8 +10,6 @@ class MeetingPart::Draft < ApplicationRecord
   CHANGE_MAX = 300
   # More than this share over the part's time, and the panel says so (Over the time).
   OVER_TIME = 0.15
-  # The ones that give back their use (docs/design/ai.md, safety measure 9).
-  UNCOUNTED_STATUSES = %w[ flagged failed ].freeze
 
   belongs_to :meeting_part
   belongs_to :user
@@ -26,6 +24,8 @@ class MeetingPart::Draft < ApplicationRecord
   # Keep in step with the meeting_part_drafts_kind_check and meeting_part_drafts_status_check constraints.
   enum :kind, %w[ outline wording ].index_by(&:itself), validate: true
   enum :status, %w[ drafting drafted off_topic flagged failed stopped discarded ].index_by(&:itself), validate: true
+
+  scope :in_progress, -> { drafting }
 
   encrypts :request, :result, :revised_result
 

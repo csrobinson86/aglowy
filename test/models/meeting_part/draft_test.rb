@@ -74,12 +74,14 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
     assert_equal 15, users(:head).part_drafts_left_today
   end
 
-  test "a provider error doesn't count" do
-    write(->(*, **) { raise RubyLLM::OverloadedError, "Overloaded" })
+  test "a provider error doesn't count, and is reported once with the purpose and the draft, never the request" do
+    reports = capture_error_reports(RubyLLM::OverloadedError) { write(->(*, **) { raise RubyLLM::OverloadedError, "Overloaded" }) }
 
     assert_predicate @draft.reload, :failed?
     assert_not Ai::Use.exists?(meeting_part_draft_id: @draft.id)
     assert_equal 15, users(:head).part_drafts_left_today
+    assert_equal [ { purpose: "meeting_part", record: @draft.to_gid.to_s } ], reports.map { it.context.slice(:purpose, :record) }
+    assert_not_includes reports.sole.context.to_s, "busy"
   end
 
   test "any other error fails the draft, deletes its use and is raised so it's seen" do
@@ -158,17 +160,53 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
   end
 
   test "stopped mid-stream: the request ends there and the draft stays stopped" do
+    freeze_time
     streamed_to_the_end = false
     write(lambda do |*, stream:|
-      stream.call(RubyLLM::Chunk.new(role: :assistant, content: '{"off_topic":false,'))
+      stream.call(chunk('{"off_topic":false,'))
       MeetingPart::Draft.find(@draft.id).stop
-      stream.call(RubyLLM::Chunk.new(role: :assistant, content: '"outline":'))
+      travel 1.second
+      stream.call(chunk('"outline":'))
       streamed_to_the_end = true
       saved_reply
     end)
 
     assert_not streamed_to_the_end
     assert_predicate @draft.reload, :stopped?
+    assert Ai::Use.exists?(meeting_part_draft_id: @draft.id)
+  end
+
+  test "chunks within a second look for a Stop once, and the first chunk a second later looks again" do
+    freeze_time
+    stop_checks = /SELECT 1 AS one FROM "meeting_part_drafts"/
+    write(lambda do |*, stream:|
+      assert_queries_match(stop_checks, count: 1) { 3.times { stream.call(chunk('{"off_topic":false,')) } }
+      travel 1.second
+      assert_queries_match(stop_checks, count: 1) { 2.times { stream.call(chunk('"outline":')) } }
+      saved_reply
+    end)
+
+    assert_predicate @draft.reload, :drafted?
+  end
+
+  test "a Stop pressed between two checks is noticed at the next one, past the query cache" do
+    freeze_time
+    chunks_streamed = 0
+    write(lambda do |*, stream:|
+      stream.call(chunk('{"off_topic":false,'))
+      stop_from_another_process
+      stream.call(chunk('"outline":'))
+      chunks_streamed = 2
+      travel 1.second
+      stream.call(chunk("{"))
+      chunks_streamed = 3
+      saved_reply
+    end)
+
+    assert_equal 2, chunks_streamed, "the chunk within the second went on; the next one after it stopped"
+    assert_predicate @draft.reload, :stopped?
+    assert_nil @draft.result
+    assert Ai::Use.exists?(meeting_part_draft_id: @draft.id)
   end
 
   test "a draft stopped before its job ran never reaches moderation or the AI" do
@@ -177,6 +215,16 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
     write(->(*, **) { flunk "the AI was called" }, flagged: ->(*) { flunk "moderation was called" })
 
     assert_predicate @draft.reload, :stopped?
+  end
+
+  test "a draft stopped while moderation runs never reaches the AI, stays stopped and keeps its use" do
+    stopped_meanwhile = ->(*) { stop_from_another_process
+                                false }
+
+    write(->(*, **) { flunk "the AI was called" }, flagged: stopped_meanwhile)
+
+    assert_predicate @draft.reload, :stopped?
+    assert Ai::Use.exists?(meeting_part_draft_id: @draft.id)
   end
 
   test "a provider error after Stop leaves the draft stopped with its use" do
@@ -197,7 +245,7 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
 
   # Active Job rescues the queue's EnqueueError and perform_later returns false, so nothing raises.
   test "a job the queue refuses (perform_later false) ends the draft failed and deletes the use" do
-    MeetingPart::WriteDraftJob.stub(:perform_later, false) { @draft.write_later }
+    MeetingPart::WriteDraftJob.stub(:perform_later, false) { @draft.request_later }
 
     assert_predicate @draft.reload, :failed?
     assert_not Ai::Use.exists?(meeting_part_draft_id: @draft.id)
@@ -205,7 +253,16 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
 
   test "a job Solid Queue can't insert ends the draft failed and deletes the use" do
     refuse = ->(*) { raise SolidQueue::Job::EnqueueError, "ActiveRecord::ConnectionNotEstablished: queue database is down" }
-    MeetingPart::WriteDraftJob.stub(:perform_later, refuse) { @draft.write_later }
+    MeetingPart::WriteDraftJob.stub(:perform_later, refuse) { @draft.request_later }
+
+    assert_predicate @draft.reload, :failed?
+    assert_not Ai::Use.exists?(meeting_part_draft_id: @draft.id)
+  end
+
+  test "queueing that raises anything else ends the draft failed, deletes its use, and raises" do
+    assert_raises(ActiveRecord::ConnectionNotEstablished) do
+      MeetingPart::WriteDraftJob.stub(:perform_later, ->(*) { raise ActiveRecord::ConnectionNotEstablished, "queue database is down" }) { @draft.request_later }
+    end
 
     assert_predicate @draft.reload, :failed?
     assert_not Ai::Use.exists?(meeting_part_draft_id: @draft.id)
@@ -566,13 +623,13 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
       sent
     end
 
-    # Runs write_now with moderation and the AI stubbed: +answer+ is the Ai::Reply, or a lambda standing in for
+    # Runs request_now with moderation and the AI stubbed: +answer+ is the Ai::Reply, or a lambda standing in for
     # Chat#ask_within_purpose; +flagged+ is moderation's answer, or a lambda for it. No test calls a provider.
     def write(answer, flagged: false)
       ask = answer.is_a?(Proc) ? answer : ->(*, **) { answer }
 
       Ai::Moderation.stub(:flagged?, flagged) do
-        @draft.chat.stub(:ask_within_purpose, ask) { @draft.write_now }
+        @draft.chat.stub(:ask_within_purpose, ask) { @draft.request_now }
       end
     end
 
@@ -586,6 +643,16 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
       results = body["content"].select { it["type"] == "web_search_tool_result" }.flat_map { it["content"] }.map { RubyLLM::WebSource.new(url: it["url"], title: it["title"]) }
 
       Ai::Reply.new(Message.new(parsed:, citations: cited + citations, web_sources: results))
+    end
+
+    # A Stop pressed in another process: written past Active Record, so this connection's query cache isn't cleared,
+    # as nothing the job does would clear it.
+    def stop_from_another_process
+      MeetingPart::Draft.connection.raw_connection.exec_params("UPDATE meeting_part_drafts SET status = 'stopped' WHERE id = $1", [ @draft.id ])
+    end
+
+    def chunk(content)
+      RubyLLM::Chunk.new(role: :assistant, content: content)
     end
 
     # A row for insert!, which skips validations, so the database alone decides.
