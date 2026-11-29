@@ -72,7 +72,7 @@ class MeetingPart < ApplicationRecord
       end
     end
 
-    draft.tap { it.write_later if it.persisted? }
+    draft.tap { it.request_later if it.persisted? }
   end
 
   # The person's latest draft of the part while it's being written or waiting to be used, which the panel shows on a
