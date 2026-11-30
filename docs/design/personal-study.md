@@ -87,7 +87,7 @@ One question and its answer.
 - The reply schema (`Ai::Purpose::PersonalStudyAnswer`):
   - `off_topic` (boolean)
   - `not_found` (boolean) and `not_found_note` (string): "I couldn't find jw.org or wol.jw.org…"
-  - `paragraphs` (0 to 5 strings, each 1 to 600 characters). Scripture references are written inline as plain text. Blank or whitespace-only paragraphs are removed before any other check
+  - `paragraphs` (0 to 5 strings, each 1 to 600 characters). Scripture references are written inline as plain text. Blank or whitespace-only paragraphs, and any over 600 characters, are removed before any other check; the paragraphs beside them stay
   - **Order of the checks:** `off_topic` comes first. An off-topic reply ends `off_topic`, shows the refusal, keeps its use (it counts, as in `docs/design/ai.md`), and skips the minimum.
   - **Minimum after the checks**, for every other reply: at least one paragraph, or `not_found` with its note. A reply that has neither after the copy check and link checks ends `failed` ("Couldn't answer right now. Try again."), and its use is deleted
   - `next_questions` (0 to 3 strings, each 120 characters at most)
@@ -98,10 +98,10 @@ One question and its answer.
 - `study.ask(prompt, by: user)` runs inside `user.with_lock`:
   - refuses with `:limit` at 30
   - refuses with `:not_allowed` unless `may_ask_study_ai?` and `accepted_ai_terms?`
-  - otherwise creates the question (`asking`) and calls `answer_later`
-- `PersonalStudy::AnswerQuestionJob` → `question.answer_now`, the same shape as `FamilyStudy::Draft#request_now` (`docs/design/family-studies.md`):
+  - otherwise creates the question (`asking`) and calls `request_later`
+- `PersonalStudy::AnswerQuestionJob` → `question.request_now`, the steps of `Ai::Requestable` (`docs/design/ai.md`, The request), with `asking` as in progress:
   1. moderation
-  2. `chat.ask_within_purpose`, with **progress lines only** broadcast to the question's own stream
+  2. `chat.ask_within_purpose`, with **progress lines only** broadcast to the question's own stream: "Searched jw.org and wol.jw.org · N pages found", "Wrote the answer", "Checking scriptures, links and wording"
   3. the checks (off topic, copy check, `Ai::SourceLink`, references)
   4. the final status and answer, written with a conditional update that applies only while `asking`
   5. one broadcast of the result, only if this job's write applied and the status is unchanged

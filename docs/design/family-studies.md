@@ -178,7 +178,7 @@ If the provider fails, the panel goes back to Describe with their text kept and 
 - The reply schema: `off_topic` (boolean), `title`, `opening` (`scripture`, `question`), `points` (2 to 4, each `heading`, `scripture`, `question`), `children` (one activity, only when `young_children`), `closing`. All strings, each 300 characters at most. The schema only describes that: a field that isn't a string, or is longer, is dropped, and the fields beside it stay.
 - `draft.request_later` enqueues `FamilyStudy::WriteDraftJob`, which calls `draft.request_now` (`Ai::Requestable`, `docs/design/ai.md`, The request):
   1. moderation (`flagged` if it fails), then a check that the draft wasn't stopped meanwhile
-  2. `chat.ask_within_purpose`, broadcasting **progress lines only** to the draft's stream, and returning early if the draft was `stopped`, noticed within a second
+  2. `chat.ask_within_purpose`, broadcasting **progress lines only** to the draft's stream, and returning early if the draft was `stopped`, noticed at the next chunk a second or more after the last look
   3. the checks in `docs/design/ai.md` (off topic, scriptures, copy check, source links)
   4. the final status (`drafted`, `off_topic` or `failed`) and the outline, written with a conditional update that applies only while the draft is still `drafting`. A draft stopped during the checks stays `stopped` and is never shown
   5. only then, and only if step 4's conditional update changed the row and the draft's status is still the one this job wrote (re-read just before broadcasting), one broadcast that replaces the panel with the checked draft (or the refusal, or the failure). A draft stopped or discarded in between never replaces the panel

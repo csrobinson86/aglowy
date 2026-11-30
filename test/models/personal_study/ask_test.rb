@@ -177,7 +177,7 @@ class PersonalStudy::AskTest < ActiveSupport::TestCase
 
     def answer(question, with: nil, **changes)
       Ai::Moderation.stub(:flagged?, false) do
-        question.personal_study.chat.stub(:ask_within_purpose, with || ->(*, **) { reply(**changes) }) { question.answer_now }
+        question.personal_study.chat.stub(:ask_within_purpose, with || ->(*, **) { reply(**changes) }) { question.request_now }
       end
     end
 
