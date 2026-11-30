@@ -13,7 +13,7 @@ class DailyBrief::WriteJobTest < ActiveJob::TestCase
   test "it writes the writing" do
     written = false
     DailyBrief::Writing.stub(:find_by, ->(id:) { @writing if id == @writing.id }) do
-      @writing.stub(:write_now, -> { written = true }) { DailyBrief::WriteJob.perform_now(@writing.id) }
+      @writing.stub(:request_now, -> { written = true }) { DailyBrief::WriteJob.perform_now(@writing.id) }
     end
 
     assert written

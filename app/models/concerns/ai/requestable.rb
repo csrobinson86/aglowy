@@ -12,9 +12,9 @@ module Ai::Requestable
 
   # A job the queue refused would leave the request in progress with nothing to ask it, using one of the day's.
   # Active Job returns false for its own EnqueueError; Solid Queue raises its own, which Active Job doesn't rescue.
-  # Anything else ends it failed too, and is raised.
-  def request_later
-    finish "failed" unless request_job.perform_later(id)
+  # Anything else ends it failed too, and is raised. +queue+, when the feature's job goes on a queue other than its own.
+  def request_later(queue: nil)
+    finish "failed" unless (queue ? request_job.set(queue:) : request_job).perform_later(id)
   rescue SolidQueue::Job::EnqueueError => error
     Rails.error.report(error)
     finish "failed"
