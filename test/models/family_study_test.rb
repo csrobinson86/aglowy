@@ -1,6 +1,9 @@
 require "test_helper"
 
 class FamilyStudyTest < ActiveSupport::TestCase
+  CHICAGO = ActiveSupport::TimeZone["Central Time (US & Canada)"]
+  WEEK = Date.new(2026, 11, 16)..Date.new(2026, 11, 22)
+
   setup { @household = households(:home) }
 
   test "creating a study creates exactly one session" do
@@ -346,8 +349,81 @@ class FamilyStudyTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::InvalidForeignKey) { family_studies(:one_off).update_column(:default_conductor_id, SecureRandom.uuid_v7) }
   end
 
+  # What the calendar shows for a range (docs/design/calendar.md, How a calendar is put together).
+  test "occurrences_between leaves out a one-off study from a year ago, and finds its session moved into the range" do
+    old = study_in_parents(frequency: "once", starts_on: Date.new(2025, 11, 18))
+    assert_empty occurrences
+
+    old.first_session.reschedule(on: Date.new(2026, 11, 18), at: CHICAGO.local(2026, 11, 18, 18, 30))
+
+    assert_equal [ old.first_session ], occurrences
+  end
+
+  test "occurrences_between shows a repeating study's stored sessions, then its unsaved slots after its last stored one" do
+    study = study_in_parents(starts_on: Date.new(2026, 11, 17))
+    study.sessions.where(recurrence_at: CHICAGO.local(2026, 11, 25)..).delete_all
+
+    found = occurrences(Date.new(2026, 11, 16)..Date.new(2026, 12, 6))
+
+    assert_equal [ 17, 24 ].map { CHICAGO.local(2026, 11, it, 19) } + [ CHICAGO.local(2026, 12, 1, 19) ], found.map(&:scheduled_at)
+    assert_equal [ true, true, false ], found.map(&:persisted?)
+    assert_equal study, found.last.family_study
+  end
+
+  test "occurrences_between shows nothing unsaved for a repeating study that ended before the range" do
+    study = study_in_parents(starts_on: Date.new(2026, 11, 3), ends_on: Date.new(2026, 11, 10))
+    study.sessions.delete_all
+
+    assert_empty occurrences
+  end
+
+  test "occurrences_between leaves out a cancelled session" do
+    study_in_parents(starts_on: Date.new(2026, 11, 17)).first_session.cancel
+
+    assert_empty occurrences
+  end
+
+  test "occurrences_between leaves out another household's studies" do
+    travel_to Time.utc(2026, 11, 16, 12)
+    # Nothing stored, so a repeating study read from every household would show its slots unsaved.
+    households(:other).schedule_family_study(frequency: "weekly", starts_on: Date.new(2026, 11, 17), time_of_day: "19:00").sessions.delete_all
+
+    assert_empty occurrences
+  end
+
+  # Inside a test's own transaction Rails records the level on it instead of sending BEGIN ISOLATION LEVEL.
+  test "occurrences_between reads under REPEATABLE READ" do
+    assert_nil FamilyStudy.connection.current_transaction.isolation
+
+    occurrences
+
+    assert_equal :repeatable_read, FamilyStudy.connection.current_transaction.isolation
+  end
+
+  test "overlapping includes a study starting on the range's last day and one ending on its first day, not one starting after or ending before" do
+    parents = households(:parents)
+    study = ->(**dates) { parents.family_studies.create!(frequency: "weekly", time_of_day: "19:00", **dates) }
+    included = [ study.(starts_on: Date.new(2026, 11, 22)), study.(starts_on: Date.new(2026, 11, 1), ends_on: Date.new(2026, 11, 16)),
+                 study.(starts_on: Date.new(2025, 1, 7)) ]
+    study.(starts_on: Date.new(2026, 11, 23))
+    study.(starts_on: Date.new(2026, 11, 1), ends_on: Date.new(2026, 11, 15))
+
+    assert_equal included.map(&:id).sort, parents.family_studies.overlapping(WEEK).ids.sort
+  end
+
   private
     def weekly_study_without_sessions(**attributes)
       @household.family_studies.create!(frequency: "weekly", starts_on: Date.current, time_of_day: "19:00", **attributes)
+    end
+
+    # A weekly 7 pm study in the Grandparent Family, in Chicago, scheduled on Monday 16 November 2026.
+    def study_in_parents(**attributes)
+      travel_to Time.utc(2026, 11, 16, 12)
+      households(:parents).update!(time_zone: CHICAGO.name)
+      households(:parents).schedule_family_study(frequency: "weekly", time_of_day: "19:00", **attributes)
+    end
+
+    def occurrences(range = WEEK)
+      households(:parents).family_studies.occurrences_between(range, zone: CHICAGO)
     end
 end
