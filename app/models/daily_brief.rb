@@ -20,6 +20,12 @@ class DailyBrief < ApplicationRecord
 
   # Kept as long as their writings' chats, only so the next briefs can avoid repeating them (The purpose).
   scope :expired, -> { where(on: ...Ai::Purpose.find(Writing::PURPOSE).keep_for.ago.to_date) }
+  # The briefs on +date+ the morning job is done with, as Plan#prepared? says in Ruby: keep the two in step. A writing of
+  # any status, or a person without the current AI terms (The morning job).
+  scope :prepared_on, ->(date) do
+    accepted = Ai::Acceptance.where(version: Rails.configuration.x.ai.terms_version).select(:user_id)
+    where(on: date).and(where(id: Writing.select(:daily_brief_id)).or(where.not(user_id: accepted)))
+  end
 
   # Today's brief (or the day's), found or made under the person's lock: the one Plan#pause takes, so none is made once
   # the plan is paused, though one already made is still found. With pause_if_unseen (the morning job only), a day with

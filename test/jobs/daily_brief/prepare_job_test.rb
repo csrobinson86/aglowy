@@ -173,9 +173,43 @@ class DailyBrief::PrepareJobTest < ActiveJob::TestCase
     assert_equal "every 15 minutes", task["schedule"]
   end
 
+  # The audit of 25 Nov, MOD-5: once every brief is made, a run is one query however many plans there are.
+  test "a run after every brief is prepared is a fixed number of queries" do
+    start_plans_for([ users(:spouse) ])
+    travel_to(central(5)) { DailyBrief::PrepareJob.perform_now }
+    travel_to(central(5, 15)) { assert_queries_count(1) { DailyBrief::PrepareJob.perform_now } }
+
+    start_plans_for(Array.new(8) { adult_in_home(it) })
+    travel_to(central(5, 30)) { DailyBrief::PrepareJob.perform_now }
+    assert_equal 10, DailyBrief.where(on: Date.new(2026, 11, 17)).count
+
+    travel_to(central(5, 45)) { assert_queries_count(1) { DailyBrief::PrepareJob.perform_now } }
+  end
+
+  test "someone no longer a head or adult anywhere is never loaded, and keeps their plan" do
+    @user.memberships.update_all(active: false)
+
+    travel_to(central(5)) { assert_queries_count(1) { DailyBrief::PrepareJob.perform_now } }
+
+    assert_empty @user.daily_briefs
+    assert_not @plan.reload.paused?
+  end
+
   private
     def central(hour, minute = 0)
       ActiveSupport::TimeZone["Central Time (US & Canada)"].local(2026, 11, 17, hour, minute)
+    end
+
+    # Central Time and a plan started on the 1st, ready by 5:00 AM, for each.
+    def start_plans_for(users)
+      users.each do |user|
+        user.update!(time_zone: "Central Time (US & Canada)")
+        travel_to(central(9) - 16.days) { DailyBrief::Plan.start(user, starter: "basics") }
+      end
+    end
+
+    def adult_in_home(number)
+      User.create!(name: "Adult #{number}").tap { Membership.create!(household: households(:home), user: it, role: :adult) }
     end
 
     # The job's brief on each of the mornings before the 17th, none of them seen.

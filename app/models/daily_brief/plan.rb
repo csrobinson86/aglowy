@@ -15,6 +15,13 @@ class DailyBrief::Plan < ApplicationRecord
 
   scope :preloaded, -> { includes(:days, :pausing, focus_areas: { goal: %i[ completion archival ] }) }
   scope :unpaused, -> { where.missing(:pausing) }
+  # The plans whose person has no prepared brief for their own today at +now+: at most three dates across the zones,
+  # each asked for its own zones. Only plans due? refuses are left out, so the morning job asks due? of the rest.
+  scope :without_prepared_brief_today, ->(now: Time.current) do
+    ActiveSupport::TimeZone.all.group_by { now.in_time_zone(it).to_date }.map do |date, zones|
+      where(user: User.calendar_time_zone_in(zones.map(&:name))).where.not(user_id: DailyBrief.prepared_on(date).select(:user_id))
+    end.reduce(:or)
+  end
 
   # The starter's key, on Start's form only.
   attribute :starter, :string
@@ -161,6 +168,7 @@ class DailyBrief::Plan < ApplicationRecord
   private
     # Today's brief is made and, for someone with the AI terms, has a writing of any status, so a run that stopped after
     # making the brief is finished by the next one, and a brief is never written twice by the job.
+    # DailyBrief.prepared_on is the same rule in SQL, for the job's scope: keep the two in step.
     def prepared?(date)
       brief = user.daily_briefs.find_by(on: date)
       brief.present? && (brief.writings.exists? || !user.accepted_ai_terms?)

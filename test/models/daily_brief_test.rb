@@ -484,6 +484,19 @@ class DailyBriefTest < ActiveSupport::TestCase
     assert_includes note.reload.body.to_plain_text, "Patience is letting Jehovah's timing"
   end
 
+  # The morning job leaves these out in SQL (The morning job); Plan#prepared? must agree.
+  test "prepared_on: a brief with a writing of any status, or with none for someone without the current AI terms" do
+    @user.accept_ai_terms(understood: "1")
+    users(:spouse).accept_ai_terms(understood: "1")
+    Ai::Acceptance.create!(user: users(:grandparent), version: Rails.configuration.x.ai.terms_version - 1, understood: "1")
+    written = DailyBrief.for(@user).tap { daily_brief_writing(it, status: "failed") }
+    DailyBrief.for(@user, on: Date.new(2026, 11, 16)).tap { daily_brief_writing(it, status: "written") }
+    without_terms = brief_today(users(:grandparent))
+    brief_today(users(:spouse))
+
+    assert_equal [ written, without_terms ].map(&:id).sort, DailyBrief.prepared_on(Date.new(2026, 11, 17)).ids.sort
+  end
+
   private
     # Refused with +reason+: nothing made and no job queued.
     def assert_refused(reason)
@@ -492,6 +505,11 @@ class DailyBriefTest < ActiveSupport::TestCase
         assert_no_enqueued_jobs { refused = yield }
       end
       assert refused.errors.added?(:base, reason), "expected #{reason}, got #{refused.errors.details}"
+    end
+
+    def brief_today(user)
+      travel_to(3.days.ago) { DailyBrief::Plan.start(user, starter: "basics") }
+      DailyBrief.for(user)
     end
 
     def unseen_days(count)

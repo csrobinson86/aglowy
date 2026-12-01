@@ -331,6 +331,26 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
     end
   end
 
+  # The morning job's SQL (The morning job): each person's own today, and only plans due? would refuse.
+  test "without_prepared_brief_today goes by each person's own date" do
+    london, tokyo, waiting = zoned_plans
+    kept = DailyBrief::Plan.without_prepared_brief_today(now: Time.utc(2026, 11, 17, 20))
+
+    assert_not_includes kept, london, "today's brief is made, and they haven't the AI terms"
+    assert_includes kept, tokyo, "their brief is the 17th's, and Tokyo's today is the 18th"
+    assert_includes kept, waiting, "they have the AI terms and no writing yet"
+  end
+
+  test "a plan without_prepared_brief_today leaves out is never due?" do
+    zoned_plans
+    left_out = (0..47).sum do |hour|
+      now = Time.utc(2026, 11, 17) + hour.hours
+      DailyBrief::Plan.where.not(id: DailyBrief::Plan.without_prepared_brief_today(now:)).each { assert_not it.due?(now), "#{it.user.name} at #{now}" }.size
+    end
+
+    assert_operator left_out, :>, 0
+  end
+
   private
     def insert_plan(**attributes)
       DailyBrief::Plan.insert!({ user_id: users(:head).id, started_at: Time.current, **attributes })
@@ -345,6 +365,18 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
     def started_plan
       users(:head).update!(time_zone: "Central Time (US & Canada)") unless users(:head).time_zone
       travel_to(central(9) - 16.days) { DailyBrief::Plan.start(users(:head), starter: "basics") }
+    end
+
+    # Plans started on the 1st and briefs on the 17th: Hannah in London and Sam in Tokyo without the AI terms, Grace in
+    # London with them and no writing yet, and Olive with no zone of her own, so Auckland through The Outsider Family.
+    def zoned_plans
+      households(:other).update!(time_zone: "Auckland")
+      people = { head: "London", spouse: "Tokyo", grandparent: "London", outsider: nil }
+      people.each { |name, zone| users(name).update!(time_zone: zone) if zone }
+      users(:grandparent).accept_ai_terms(understood: "1")
+      plans = people.keys.map { |name| travel_to(Time.utc(2026, 11, 1, 12)) { DailyBrief::Plan.start(users(name), starter: "basics") } }
+      people.each_key { DailyBrief.for(users(it), on: Date.new(2026, 11, 17)) }
+      plans
     end
 
     # One brief a day for the days before the 17th, each made on its own morning, none seen.
