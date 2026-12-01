@@ -1,10 +1,8 @@
 require "application_system_test_case"
 
 # The AI panel beside the Schedule form (docs/design/family-studies.md, AI helper). The test queue adapter only
-# enqueues the draft's job; write_draft runs it here with the AI stubbed, so nothing calls an AI provider.
+# enqueues the draft's job; run_ai_job runs it here, answering the provider's request from a saved reply.
 class FamilyStudyAiTest < ApplicationSystemTestCase
-  include ActiveJob::TestHelper
-
   # The three pages the saved reply's search returned (test/fixtures/files/ai/family_study_draft.json).
   SOURCES = %w[ https://www.jw.org/en/bible-teachings/family/family-worship/ https://wol.jw.org/en/wol/d/r1/lp-e/1200275025
                 https://www.jw.org/en/bible-teachings/questions/how-to-pray/ ].freeze
@@ -111,7 +109,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
     start_draft_on_phone("Trusting Jehovah when we feel anxious")
     assert_selector "[data-ai-panel-target=start]", text: "Plan it with AI"
 
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
 
     within("dialog[open]") do
       assert_selector "h2", text: "AI draft"
@@ -138,7 +136,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "on a phone Use this draft closes the dialog and fills the form" do
     start_draft_on_phone("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
 
     within("dialog[open] .Overlay-footer") { click_on "Use this draft" }
 
@@ -153,7 +151,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "on a phone Escape closes the dialog and returns focus to Draft with AI" do
     start_draft_on_phone("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
     assert_selector "dialog[open] h3", text: "Talking to Jehovah as a family"
 
     page.send_keys(:escape)
@@ -168,7 +166,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
     page.send_keys(:escape)
     assert_no_selector "dialog[open]"
 
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
 
     assert_selector "[data-ai-panel-target=opened] h3", text: "Talking to Jehovah as a family", visible: :hidden
     assert_no_selector "dialog[open]"
@@ -202,7 +200,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "widening with the dialog open shows the panel beside the form" do
     start_draft_on_phone("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
     assert_selector "dialog[open] h3", text: "Talking to Jehovah as a family"
 
     cdp("Emulation.clearDeviceMetricsOverride")
@@ -219,10 +217,9 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
   test "progress lines show, then the checked draft replaces them with its links" do
     start_draft("Trusting Jehovah when we feel anxious")
 
-    write_draft("family_study_draft", midway: lambda {
+    run_ai_job("family_study_draft", midway: lambda {
       within("turbo-frame#ai_panel") do
-        assert_selector "li", text: "Searched jw.org and wol.jw.org"
-        assert_selector "li", text: "Writing the outline…"
+        assert_selector "li", text: "Searching jw.org and wol.jw.org…"
         assert_no_text "Talking to Jehovah"
       end
       assert_accessible
@@ -245,7 +242,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
   test "an off-topic reply shows the refusal" do
     start_draft("What's a good recipe for dinner tonight?")
 
-    write_draft("off_topic")
+    run_ai_job("off_topic")
 
     within("turbo-frame#ai_panel") do
       assert_text "You asked: “What's a good recipe for dinner tonight?”"
@@ -298,7 +295,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "Use this draft fills Topic, Notes and three Resources, and Schedule study saves them" do
     start_draft("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
 
     within("turbo-frame#ai_panel") { click_on "Use this draft" }
 
@@ -334,7 +331,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "with a Topic already typed, Keep mine keeps it" do
     start_draft("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
     fill_in "What will you study?", with: "Praying as a family"
 
     within("turbo-frame#ai_panel") { click_on "Use this draft" }
@@ -353,7 +350,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "Replace takes the draft's title, and notes already written stay above the draft's" do
     start_draft("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
     fill_in "What will you study?", with: "Praying as a family"
     write_notes "Start with a song."
 
@@ -366,7 +363,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "a page already in Resources isn't listed twice" do
     start_draft("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
     within("turbo-frame#ai_panel") { click_on "Use this draft" }
     assert_selector "#schedule-links li", count: 3
 
@@ -379,7 +376,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "editing Notes removes the From an AI draft label" do
     start_draft("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
     within("turbo-frame#ai_panel") { click_on "Use this draft" }
     assert_selector ".Label", text: "From an AI draft"
 
@@ -391,7 +388,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "Draft again on Draft added returns to Describe" do
     start_draft("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
     within("turbo-frame#ai_panel") { click_on "Use this draft" }
 
     within("turbo-frame#ai_panel") { click_on "Draft again" }
@@ -405,7 +402,7 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
 
   test "Discard instead: the form is unchanged" do
     start_draft("Talking to Jehovah together")
-    write_draft("family_study_draft")
+    run_ai_job("family_study_draft")
     fill_in "What will you study?", with: "Praying as a family"
 
     within("turbo-frame#ai_panel") { click_on "Discard" }
@@ -486,28 +483,5 @@ class FamilyStudyAiTest < ApplicationSystemTestCase
       editor = find("lexxy-editor [contenteditable='true']")
       editor.click
       editor.send_keys(END_OF_TEXT, text)
-    end
-
-    # Runs the draft's job here, with moderation passing and Chat#ask_within_purpose standing in for the provider:
-    # it streams the saved reply's text (test/fixtures/files/ai/), calls +midway+ after the first chunk, then
-    # answers with the saved reply as the provider's HTTP response would arrive. No test calls a provider.
-    def write_draft(name, midway: -> { })
-      draft = FamilyStudy::Draft.sole
-      ask_for_real = draft.chat.method(:ask_within_purpose)
-      body = JSON.parse(file_fixture("ai/#{name}.json").read)
-      ask = lambda do |text, stream:|
-        body["content"].filter_map { it["text"] }.each_with_index do |chunk, index|
-          stream.call(RubyLLM::Chunk.new(role: :assistant, content: chunk))
-          midway.call if index.zero?
-        end
-        response = Faraday::Response.new(Faraday::Env.from(status: 200, body: body))
-        draft.chat.to_llm.provider.connection.stub(:post, ->(*, **) { response }) { ask_for_real.call(text) }
-      end
-
-      Ai::Moderation.stub(:flagged?, false) do
-        draft.chat.stub(:ask_within_purpose, ask) do
-          FamilyStudy::Draft.stub(:find_by, draft) { perform_enqueued_jobs }
-        end
-      end
     end
 end

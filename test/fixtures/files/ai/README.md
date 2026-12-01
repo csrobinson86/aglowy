@@ -2,7 +2,9 @@
 
 Provider responses for the AI tests (`docs/design/ai.md`, Traps: tests never call a provider). Each file is the
 JSON body of one Anthropic Messages API response; `reply_with` in `test/models/chat/ask_within_purpose_test.rb`
-hands it to RubyLLM as the HTTP response would arrive.
+hands it to RubyLLM as the HTTP response would arrive. In system tests, `run_ai_job` (`test/support/ai_reply_helper.rb`)
+answers the provider's HTTP request with it, as the server-sent events Anthropic streams, so the real job, chat and
+RubyLLM run.
 
 - `family_study_draft.json`: a good draft with three search results and citations carrying `cited_text`.
   **Hand-built** in Anthropic's documented shape (story #180 had no working key). Replace it with a recorded reply.

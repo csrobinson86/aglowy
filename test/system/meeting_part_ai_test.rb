@@ -1,10 +1,8 @@
 require "application_system_test_case"
 
 # Prepare with AI beside a part's preparation (docs/design/meeting-parts.md, Prepare with AI). The test queue adapter
-# only enqueues the draft's job; write_draft runs it here with the AI stubbed, so nothing calls an AI provider.
+# only enqueues the draft's job; run_ai_job runs it here, answering the provider's request from a saved reply.
 class MeetingPartAiTest < ApplicationSystemTestCase
-  include ActiveJob::TestHelper
-
   EDITOR = "lexxy-editor[name='meeting_part[preparation]']"
   END_OF_TEXT = RUBY_PLATFORM.include?("darwin") ? [ :command, :down ] : [ :control, :end ]
   REQUEST = "The person is busy and has a young family."
@@ -46,7 +44,12 @@ class MeetingPartAiTest < ApplicationSystemTestCase
     assert_selector "turbo-cable-stream-source[data-ai-panel-target='stream'][connected]", visible: :all
     assert_equal REQUEST, @part.drafts.sole.request
 
-    write_draft(midway: -> { within("turbo-frame#ai_panel") { assert_selector "li", text: "Writing the outline…" } })
+    run_ai_job("meeting_part_outline", midway: lambda {
+      within("turbo-frame#ai_panel") do
+        assert_selector "li", text: "Searching jw.org and wol.jw.org…"
+        assert_no_text "Leave the person curious"
+      end
+    })
 
     within("turbo-frame#ai_panel") do
       assert_selector "h3", text: "Outline"
@@ -130,7 +133,7 @@ class MeetingPartAiTest < ApplicationSystemTestCase
       assert_selector "h2", text: "Drafting with AI"
     end
     assert_selector "turbo-cable-stream-source[data-ai-panel-target='stream'][connected]", visible: :all
-    write_draft
+    run_ai_job("meeting_part_outline")
 
     within("dialog[open]") { assert_selector "h3", text: "Outline" }
     assert_accessible
@@ -155,7 +158,12 @@ class MeetingPartAiTest < ApplicationSystemTestCase
       assert_selector "h2", text: "Drafting with AI"
     end
     assert_selector "turbo-cable-stream-source[data-ai-panel-target='stream'][connected]", visible: :all
-    write_draft(file: "meeting_part_wording", midway: -> { within("turbo-frame#ai_panel") { assert_selector "li", text: "Writing the sample wording…" } })
+    run_ai_job("meeting_part_wording", midway: lambda {
+      within("turbo-frame#ai_panel") do
+        assert_selector "li", text: "Searching jw.org and wol.jw.org…"
+        assert_no_text "Householder"
+      end
+    })
 
     within("turbo-frame#ai_panel") do
       assert_selector "h3", text: "Sample conversation"
@@ -180,7 +188,7 @@ class MeetingPartAiTest < ApplicationSystemTestCase
     assert_selector "turbo-cable-stream-source[data-ai-panel-target='stream'][connected]", visible: :all
     change = MeetingPart::Draft.drafting.sole
     assert_equal [ "wording", "Shorter opening" ], [ change.kind, change.request ]
-    write_draft(file: "meeting_part_wording")
+    run_ai_job("meeting_part_wording")
 
     within("turbo-frame#ai_panel") do
       assert_text "Version 2 · See version 1"
@@ -212,8 +220,12 @@ class MeetingPartAiTest < ApplicationSystemTestCase
 
     click_on "Prepare with AI"
     wait_for_dialog
-    within("dialog[open]") { click_on "Write sample wording" }
-    write_draft(file: "meeting_part_wording")
+    within("dialog[open]") do
+      click_on "Write sample wording"
+      assert_selector "h2", text: "Drafting with AI"
+    end
+    assert_selector "turbo-cable-stream-source[data-ai-panel-target='stream'][connected]", visible: :all
+    run_ai_job("meeting_part_wording")
 
     within("dialog[open]") { assert_selector "h3", text: "Sample conversation" }
     assert_equal outline, MeetingPart::Draft.wording.sole.revises
@@ -227,7 +239,7 @@ class MeetingPartAiTest < ApplicationSystemTestCase
       assert_selector "h2", text: "Drafting with AI"
     end
     assert_selector "turbo-cable-stream-source[data-ai-panel-target='stream'][connected]", visible: :all
-    write_draft(file: "meeting_part_wording")
+    run_ai_job("meeting_part_wording")
 
     within("dialog[open]") { assert_text "Version 2 · See version 1" }
     assert_accessible
@@ -248,29 +260,5 @@ class MeetingPartAiTest < ApplicationSystemTestCase
     def use_phone
       emulate_viewport(*ScreenshotHelper::VIEWPORTS[:phone], phone: true)
       emulate_touch(true)
-    end
-
-    # Runs the drafting draft's job here, with moderation passing and Chat#ask_within_purpose standing in for the
-    # provider: it streams the saved reply's text (test/fixtures/files/ai/meeting_part_outline.json, or +file+), calls
-    # +midway+ after the first chunk, then answers with the saved reply as the provider's HTTP response would arrive. No
-    # test calls a provider.
-    def write_draft(file: "meeting_part_outline", midway: -> { })
-      draft = MeetingPart::Draft.drafting.sole
-      ask_for_real = draft.chat.method(:ask_within_purpose)
-      body = JSON.parse(file_fixture("ai/#{file}.json").read)
-      ask = lambda do |text, stream:|
-        body["content"].filter_map { it["text"] }.each_with_index do |chunk, index|
-          stream.call(RubyLLM::Chunk.new(role: :assistant, content: chunk))
-          midway.call if index.zero?
-        end
-        response = Faraday::Response.new(Faraday::Env.from(status: 200, body: body))
-        draft.chat.to_llm.provider.connection.stub(:post, ->(*, **) { response }) { ask_for_real.call(text) }
-      end
-
-      Ai::Moderation.stub(:flagged?, false) do
-        draft.chat.stub(:ask_within_purpose, ask) do
-          MeetingPart::Draft.stub(:find_by, draft) { perform_enqueued_jobs }
-        end
-      end
     end
 end

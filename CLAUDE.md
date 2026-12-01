@@ -409,6 +409,9 @@ end
   with `render_inline` and `assert_selector`. Test every meaningful state.
 - **Policy tests** in `test/policies/` — test each role's access for every policy.
 - **System tests** with Capybara + Selenium (headless Chrome).
+- A system test of a streamed AI feature runs its job with `run_ai_job` (`test/support/ai_reply_helper.rb`), which
+  answers the provider's HTTP request from a saved reply. Never stub a model's `find`, `ask_within_purpose` or
+  RubyLLM's internals there.
 - **Accessibility tests** — call `assert_accessible` in system tests to run
   axe-core checks. Every page should be checked for accessibility violations.
   ```ruby
