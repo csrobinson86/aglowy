@@ -44,7 +44,7 @@ class PersonalStudy < ApplicationRecord
       end
     end
 
-    question.tap { it.answer_later if it.persisted? }
+    question.tap { it.request_later if it.persisted? }
   end
 
   # The questions asked, oldest first. A question ask refused is left in the loaded list (has_many_inversing), so

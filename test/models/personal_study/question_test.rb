@@ -58,14 +58,16 @@ class PersonalStudy::QuestionTest < ActiveSupport::TestCase
     assert_nil @question.use
   end
 
-  test "failed (use removed)" do
-    assert_difference -> { Ai::Use.count }, -1 do
-      answer(->(*, **) { raise RubyLLM::OverloadedError, "Overloaded" })
+  test "a provider error: failed, its use removed, and reported once with the purpose and the question" do
+    reports = assert_difference -> { Ai::Use.count }, -1 do
+      capture_error_reports(RubyLLM::OverloadedError) { answer(->(*, **) { raise RubyLLM::OverloadedError, "Overloaded" }) }
     end
 
     assert_predicate @question.reload, :failed?
     assert_nil @question.answer
     assert_nil @question.use
+    assert_equal [ { purpose: "personal_study", record: @question.to_gid.to_s } ], reports.map { it.context.slice(:purpose, :record) }
+    assert_not_includes reports.sole.context.to_s, "suffering"
   end
 
   test "a reply that isn't a JSON object: failed" do
@@ -84,18 +86,30 @@ class PersonalStudy::QuestionTest < ActiveSupport::TestCase
     @question.stop
 
     Ai::Moderation.stub(:flagged?, ->(*) { flunk "moderation was called" }) do
-      @question.personal_study.chat.stub(:ask_within_purpose, ->(*, **) { flunk "the AI was called" }) { @question.answer_now }
+      @question.personal_study.chat.stub(:ask_within_purpose, ->(*, **) { flunk "the AI was called" }) { @question.request_now }
     end
 
     assert_predicate @question.reload, :stopped?
     assert_not_nil @question.use
   end
 
-  test "stopped mid-stream: stays stopped, with no answer" do
+  test "a question stopped while moderation runs never reaches the AI, stays stopped and keeps its use" do
+    stopped_meanwhile = ->(*) { stop_from_another_process
+                                false }
+
+    answer(->(*, **) { flunk "the AI was called" }, flagged: stopped_meanwhile)
+
+    assert_predicate @question.reload, :stopped?
+    assert_not_nil @question.use
+  end
+
+  test "stopped mid-stream: noticed at the first chunk a second later, stays stopped, with no answer and its use kept" do
+    freeze_time
     streamed_to_the_end = false
     ask = lambda do |*, stream:|
       stream.call(chunk(CHUNKS.first))
       PersonalStudy::Question.find(@question.id).stop
+      travel 1.second
       stream.call(chunk(CHUNKS.last))
       streamed_to_the_end = true
       reply
@@ -106,6 +120,20 @@ class PersonalStudy::QuestionTest < ActiveSupport::TestCase
     assert_not streamed_to_the_end
     assert_predicate @question.reload, :stopped?
     assert_nil @question.answer
+    assert_not_nil @question.use
+  end
+
+  test "chunks within a second look for a Stop once, and the first chunk a second later looks again" do
+    freeze_time
+    stop_checks = /SELECT 1 AS one FROM "personal_study_questions"/
+    answer(lambda do |*, stream:|
+      assert_queries_match(stop_checks, count: 1) { 3.times { stream.call(chunk(CHUNKS.first)) } }
+      travel 1.second
+      assert_queries_match(stop_checks, count: 1) { 2.times { stream.call(chunk(CHUNKS.last)) } }
+      reply
+    end)
+
+    assert_predicate @question.reload, :answered?
   end
 
   test "stopped before the final write stays stopped with no broadcast" do
@@ -140,6 +168,13 @@ class PersonalStudy::QuestionTest < ActiveSupport::TestCase
 
     assert_predicate @question.reload, :failed?
     assert_nil @question.answer
+  end
+
+  test "a paragraph over 600 characters is dropped and the others stay; one of 600 is kept" do
+    answer(reply(paragraphs: [ "#{"Jehovah is patient. " * 30}x", "Jehovah never causes suffering. Read James 1:13.", "a" * 600 ]))
+
+    assert_predicate @question.reload, :answered?
+    assert_equal [ "Jehovah never causes suffering. Read James 1:13.", "a" * 600 ], @question.answer["paragraphs"]
   end
 
   test "a not_found note with no paragraphs: answered" do
@@ -181,6 +216,7 @@ class PersonalStudy::QuestionTest < ActiveSupport::TestCase
     assert_equal [ "Writing the answer…" ], during.map { it.at("template strong").text }
     assert during.all? { it["action"] == "update" && it["target"] == "progress_personal_study_question_#{@question.id}" }
     assert_equal "Checking scriptures, links and wording…", streamed("update").last.at("template strong").text
+    assert_includes streamed("update").last.at("template").text, "Searched jw.org and wol.jw.org · 2 pages found"
     assert streamed("update").none? { it.to_html.include?("suffering") }
   end
 
@@ -204,24 +240,33 @@ class PersonalStudy::QuestionTest < ActiveSupport::TestCase
     assert_includes streamed("replace").sole.to_html, "That's outside what personal study answers."
   end
 
-  test "the job takes an id and calls answer_now" do
-    assert_enqueued_with(job: PersonalStudy::AnswerQuestionJob, args: [ @question.id ]) { @question.answer_later }
+  test "the job takes an id and calls request_now" do
+    assert_enqueued_with(job: PersonalStudy::AnswerQuestionJob, args: [ @question.id ]) { @question.request_later }
 
     Ai::Moderation.stub(:flagged?, true) { perform_enqueued_jobs }
     assert_predicate @question.reload, :flagged?
   end
 
   # Active Job rescues the queue's EnqueueError and perform_later returns false, so nothing raises.
-  test "answer_later fails the question and gives back its use when the queue refuses its job" do
-    PersonalStudy::AnswerQuestionJob.stub(:perform_later, false) { @question.answer_later }
+  test "request_later fails the question and gives back its use when the queue refuses its job" do
+    PersonalStudy::AnswerQuestionJob.stub(:perform_later, false) { @question.request_later }
 
     assert_predicate @question.reload, :failed?
     assert_nil @question.use
   end
 
-  test "answer_later fails the question when Solid Queue can't insert its job" do
+  test "request_later fails the question when Solid Queue can't insert its job" do
     refuse = ->(*) { raise SolidQueue::Job::EnqueueError, "ActiveRecord::ConnectionNotEstablished: queue database is down" }
-    PersonalStudy::AnswerQuestionJob.stub(:perform_later, refuse) { @question.answer_later }
+    PersonalStudy::AnswerQuestionJob.stub(:perform_later, refuse) { @question.request_later }
+
+    assert_predicate @question.reload, :failed?
+    assert_nil @question.use
+  end
+
+  test "queueing that raises anything else ends the question failed, deletes its use, and raises" do
+    assert_raises(ActiveRecord::ConnectionNotEstablished) do
+      PersonalStudy::AnswerQuestionJob.stub(:perform_later, ->(*) { raise ActiveRecord::ConnectionNotEstablished, "queue database is down" }) { @question.request_later }
+    end
 
     assert_predicate @question.reload, :failed?
     assert_nil @question.use
@@ -371,13 +416,13 @@ class PersonalStudy::QuestionTest < ActiveSupport::TestCase
   end
 
   private
-    # Runs answer_now with moderation and the AI stubbed: +answer+ is the Ai::Reply, or a lambda standing in for
+    # Runs request_now with moderation and the AI stubbed: +answer+ is the Ai::Reply, or a lambda standing in for
     # Chat#ask_within_purpose. No test calls a provider.
     def answer(answer, flagged: false)
       ask = answer.is_a?(Proc) ? answer : ->(*, **) { answer }
 
       Ai::Moderation.stub(:flagged?, flagged) do
-        @question.personal_study.chat.stub(:ask_within_purpose, ask) { @question.answer_now }
+        @question.personal_study.chat.stub(:ask_within_purpose, ask) { @question.request_now }
       end
     end
 
@@ -404,6 +449,11 @@ class PersonalStudy::QuestionTest < ActiveSupport::TestCase
     def saved_answer(paragraphs: [ "Jehovah never causes suffering.", "He will soon end it for good." ], sources: nil)
       @question.update!(status: "answered", answer: { "not_found" => false, "not_found_note" => "", "paragraphs" => paragraphs, "next_questions" => [] },
         sources: sources || [ { "url" => SUFFERING, "title" => "Why Does God Allow Suffering?" }, { "url" => END_OF_SUFFERING, "title" => "The End of Suffering" } ])
+    end
+
+    # As another process writes it: through the raw connection, past this one's query cache.
+    def stop_from_another_process
+      PersonalStudy::Question.connection.raw_connection.exec_params("UPDATE personal_study_questions SET status = 'stopped' WHERE id = $1", [ @question.id ])
     end
 
     def chunk(content)

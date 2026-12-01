@@ -7,7 +7,7 @@
           (docs/design/ai.md, Traps). %>
       <%= helpers.turbo_stream_from question, data: { study_ask_target: "stream" } %>
       <%= tag.ul id: dom_id(question, :progress), class: "list-style-none mb-3", aria: { live: "polite" } do %>
-        <%= render "personal_studies/questions/progress", step: :searching %>
+        <%= render "family_studies/drafts/progress", step: :searching, thing: "answer" %>
       <% end %>
       <%= primer_form_with(url: stop_path, method: :delete) do |f| %>
         <%= render PersonalStudies::StopForm.new(f) %>

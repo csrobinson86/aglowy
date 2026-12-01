@@ -5,6 +5,8 @@ class PersonalStudy::Question < ApplicationRecord
 
   belongs_to :personal_study
   belongs_to :user
+  # A question asks in its study's chat, so follow-ups build on earlier answers (docs/design/ai.md, Conversations).
+  delegate :chat, to: :personal_study, private: true
   # Kept when the question goes (the database nulls question_id), so deleting a study can't give questions back.
   has_one :use, class_name: "Ai::Use", inverse_of: :question
   # The database deletes it with the question or the note.
@@ -12,6 +14,7 @@ class PersonalStudy::Question < ApplicationRecord
 
   # Keep in step with the personal_study_questions_status_check constraint.
   enum :status, %w[ asking answered off_topic flagged failed stopped ].index_by(&:itself), validate: true
+  scope :in_progress, -> { asking }
 
   encrypts :prompt, :answer
 

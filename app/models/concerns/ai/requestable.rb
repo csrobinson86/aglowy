@@ -62,7 +62,7 @@ module Ai::Requestable
       use&.delete
     end
 
-    # Never the chunk's text, which is unchecked. A Stop ends the request here, noticed within STOP_CHECK_EVERY.
+    # Never the chunk's text, which is unchecked. A Stop ends the request here, noticed at the first chunk STOP_CHECK_EVERY after the last look.
     def streamed(chunk)
       throw :stopped if stop_check_due? && !still_in_progress?
       return if @writing_shown || chunk.content.blank?
