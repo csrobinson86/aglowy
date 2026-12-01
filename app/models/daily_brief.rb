@@ -67,7 +67,7 @@ class DailyBrief < ApplicationRecord
   # How many more writings it can have today: the person's left of their 3, or the brief's left of its 6, whichever is
   # fewer. Zero is "No more today".
   def writings_left
-    [ user.daily_brief_writings_left_today, MAX_WRITINGS - writings.count ].min.clamp(0..)
+    [ user.ai_uses_left_today(Writing::PURPOSE), MAX_WRITINGS - writings.count ].min.clamp(0..)
   end
 
   # The person's plan is paused, read afresh: brief.write and the writing's job ask under the person's lock.

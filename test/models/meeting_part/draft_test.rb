@@ -71,7 +71,7 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
 
     assert_predicate @draft.reload, :flagged?
     assert_not Ai::Use.exists?(meeting_part_draft_id: @draft.id)
-    assert_equal 15, users(:head).part_drafts_left_today
+    assert_equal 15, users(:head).ai_uses_left_today("meeting_part")
   end
 
   test "a provider error doesn't count, and is reported once with the purpose and the draft, never the request" do
@@ -79,7 +79,7 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
 
     assert_predicate @draft.reload, :failed?
     assert_not Ai::Use.exists?(meeting_part_draft_id: @draft.id)
-    assert_equal 15, users(:head).part_drafts_left_today
+    assert_equal 15, users(:head).ai_uses_left_today("meeting_part")
     assert_equal [ { purpose: "meeting_part", record: @draft.to_gid.to_s } ], reports.map { it.context.slice(:purpose, :record) }
     assert_not_includes reports.sole.context.to_s, "busy"
   end
@@ -156,7 +156,7 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
     assert_predicate @draft.reload, :stopped?
     assert_nil @draft.result
     assert Ai::Use.exists?(meeting_part_draft_id: @draft.id)
-    assert_equal 14, users(:head).part_drafts_left_today
+    assert_equal 14, users(:head).ai_uses_left_today("meeting_part")
   end
 
   test "stopped mid-stream: the request ends there and the draft stays stopped" do
@@ -490,7 +490,7 @@ class MeetingPart::DraftTest < ActiveSupport::TestCase
     assert_not_equal shown.chat_id, change.chat_id
     assert_equal OUTLINE, change.reload.revised_result
     assert_equal 2, change.version
-    assert_equal 12, head.part_drafts_left_today # with the setup's draft
+    assert_equal 12, head.ai_uses_left_today("meeting_part") # with the setup's draft
 
     assert_no_difference [ -> { Ai::Use.count }, -> { MeetingPart::Draft.count } ] do
       blank = @part.draft(kind: "outline", request: "  ", revises: shown, by: head)

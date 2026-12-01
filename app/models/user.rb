@@ -1,5 +1,5 @@
 class User < ApplicationRecord
-  include Avatarable, Notifiable, StudyGuidePreparable
+  include AiLimited, Avatarable, Notifiable, StudyGuidePreparable
 
   has_one :identity, dependent: :destroy
   has_many :memberships, dependent: :destroy
@@ -24,8 +24,6 @@ class User < ApplicationRecord
   # The database deletes their taggings with them (on_delete: :cascade).
   has_many :tags, dependent: :delete_all
   has_many :family_study_drafts, class_name: "FamilyStudy::Draft", dependent: :delete_all
-  has_many :ai_acceptances, class_name: "Ai::Acceptance", dependent: :delete_all
-  has_many :ai_uses, class_name: "Ai::Use", dependent: :delete_all
   has_one :daily_brief_plan, class_name: "DailyBrief::Plan", dependent: :destroy
   has_many :daily_briefs, dependent: :destroy
   has_many :daily_brief_writings, through: :daily_briefs, source: :writings
@@ -94,56 +92,9 @@ class User < ApplicationRecord
     identity
   end
 
-  # Turned on AI drafts at the current version of the terms (docs/design/ai.md, First use).
-  def accepted_ai_terms?
-    ai_acceptances.exists?(version: Rails.configuration.x.ai.terms_version)
-  end
-
-  # The acceptance, or an unsaved one with an error when the box wasn't ticked. Accepting again finds the first one.
-  def accept_ai_terms(understood:)
-    ai_acceptances.create_or_find_by(version: Rails.configuration.x.ai.terms_version) { it.understood = understood }
-  end
-
-  # Head or adult in any active household, or a child with a head's grant in any of them: personal study is the
-  # person's, not one household's (docs/design/personal-study.md, Who can do what).
-  def may_ask_study_ai?
-    memberships.active.merge(Membership.where(role: %w[ head adult ]).or(Membership.child.with_study_ai_grant)).exists?
-  end
-
   # A head somewhere can read their personal studies, so their Personal study page tells them.
   def personal_study_read_by_heads?
     memberships.active.child.with_study_ai_grant.exists?
-  end
-
-  # Where midnight is for their per-person AI limits: their own time zone, else their oldest active membership's
-  # household's, else UTC. Never the household of the current request, so switching households can't restart the day.
-  def limit_time_zone
-    time_zone || memberships.active.order(:created_at, :id).first&.household&.time_zone || "UTC"
-  end
-
-  # Today's personal study questions left, counted from their uses, never their questions, so deleting a study can't
-  # give any back (docs/design/personal-study.md, Traps).
-  def study_questions_left_today
-    used = ai_uses.personal_study.since(Time.current.in_time_zone(limit_time_zone).beginning_of_day).count
-    [ PersonalStudy::Question.daily_limit - used, 0 ].max
-  end
-
-  # Head or adult in any active household. Meeting parts are the person's, not one household's, and children never get
-  # AI help with them (docs/design/meeting-parts.md, Who can do what).
-  def may_prepare_parts_with_ai?
-    head_or_adult_somewhere?
-  end
-
-  # Head or adult in any active household. The daily brief is the person's, not one household's, and children have none
-  # (docs/design/daily-brief.md, Who can do what).
-  def may_have_daily_brief?
-    head_or_adult_somewhere?
-  end
-
-  # Head or adult in any active household. The study guide is the person's, not one household's, and children have none
-  # (docs/design/study-guide.md, Who can do what).
-  def may_have_study_guide?
-    head_or_adult_somewhere?
   end
 
   def study_guide_on?
@@ -161,18 +112,6 @@ class User < ApplicationRecord
   def turn_off_study_guide
     User::WeeklyStudyGuide.where(user: self).delete_all
     reset_weekly_study_guide
-  end
-
-  # Daily brief writings left today, counted like personal study's questions (docs/design/daily-brief.md, The purpose).
-  def daily_brief_writings_left_today
-    used = ai_uses.daily_brief.since(Time.current.in_time_zone(limit_time_zone).beginning_of_day).count
-    [ DailyBrief::Writing.daily_limit - used, 0 ].max
-  end
-
-  # Today's meeting part requests left, counted from their uses, so deleting a draft or a part can't give any back.
-  def part_drafts_left_today
-    used = ai_uses.meeting_part.since(Time.current.in_time_zone(limit_time_zone).beginning_of_day).count
-    [ MeetingPart::Draft.daily_limit - used, 0 ].max
   end
 
   # The zone their own times are in, and the phone feed: their profile's, else their first active household's by name

@@ -39,7 +39,7 @@ class PersonalStudy::AskTest < ActiveSupport::TestCase
     use_today(29)
 
     assert_predicate ask, :persisted?
-    assert_equal 0, @head.study_questions_left_today
+    assert_equal 0, @head.ai_uses_left_today("personal_study")
   end
 
   test "midnight in the person's time zone resets it (travel)" do
@@ -89,7 +89,7 @@ class PersonalStudy::AskTest < ActiveSupport::TestCase
 
     assert_predicate question.reload, :off_topic?
     assert_not_nil question.use
-    assert_equal 29, @head.study_questions_left_today
+    assert_equal 29, @head.ai_uses_left_today("personal_study")
   end
 
   test "a reply of paragraphs: [\"  \"] with no not_found ends failed, and its use is deleted" do
@@ -98,7 +98,7 @@ class PersonalStudy::AskTest < ActiveSupport::TestCase
 
     assert_predicate question.reload, :failed?
     assert_nil question.use
-    assert_equal 30, @head.study_questions_left_today
+    assert_equal 30, @head.ai_uses_left_today("personal_study")
   end
 
   test "deleting a study with today's questions still refuses the 31st" do

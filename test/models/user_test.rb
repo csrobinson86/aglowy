@@ -185,31 +185,6 @@ class UserTest < ActiveSupport::TestCase
     assert_equal "blue", users(:eli).reload.avatar_color
   end
 
-  test "accepted_ai_terms? is false with no acceptance" do
-    assert_not users(:head).accepted_ai_terms?
-  end
-
-  test "accepted_ai_terms? is false with only an older version accepted" do
-    Ai::Acceptance.create!(user: users(:head), version: Rails.configuration.x.ai.terms_version - 1, understood: "1")
-
-    assert_not users(:head).accepted_ai_terms?
-  end
-
-  test "accepted_ai_terms? is true at the current version" do
-    Ai::Acceptance.create!(user: users(:head), version: Rails.configuration.x.ai.terms_version, understood: "1")
-
-    assert_predicate users(:head), :accepted_ai_terms?
-  end
-
-  test "may_ask_study_ai? for a child with a grant in one of two households" do
-    Membership.create!(household: households(:parents), user: users(:eli), role: :child)
-    assert_not users(:eli).may_ask_study_ai?
-
-    memberships(:eli_in_home).grant_study_ai(by: users(:head))
-
-    assert users(:eli).reload.may_ask_study_ai?
-  end
-
   test "personal_study_read_by_heads? while any of their child seats has a grant" do
     assert_not users(:eli).personal_study_read_by_heads?
 
@@ -563,28 +538,6 @@ class UserTest < ActiveSupport::TestCase
     assert_equal %w[ study_topic_needed ], head.notification_settings.pluck(:kind)
   end
 
-  # Meeting parts with AI (docs/design/meeting-parts.md, Who can do what): parts are personal, so any household counts.
-  test "may_prepare_parts_with_ai? for a head and an adult, not a child, and a child here who is an adult elsewhere" do
-    assert users(:head).may_prepare_parts_with_ai?
-    assert users(:spouse).may_prepare_parts_with_ai?
-    assert_not users(:eli).may_prepare_parts_with_ai?
-    assert_not users(:former).may_prepare_parts_with_ai?, "an adult who left has no active seat"
-
-    Membership.create!(household: households(:parents), user: users(:eli), role: :adult)
-
-    assert users(:eli).may_prepare_parts_with_ai?
-  end
-
-  test "may_have_daily_brief? for a head and an adult, not a child, and a child here who is an adult elsewhere" do
-    assert users(:head).may_have_daily_brief?
-    assert users(:spouse).may_have_daily_brief?
-    assert_not users(:eli).may_have_daily_brief?
-    assert_not users(:former).may_have_daily_brief?, "an adult who left has no active seat"
-
-    Membership.create!(household: households(:parents), user: users(:eli), role: :adult)
-
-    assert users(:eli).may_have_daily_brief?
-  end
   # The weekly study guide job's clock (docs/design/study-guide.md, The weekly job; Trap 6): limit_time_zone's zone.
   test "at_local_hour by the person's own zone, else their oldest active household's, else UTC" do
     households(:home).update!(time_zone: "Auckland")

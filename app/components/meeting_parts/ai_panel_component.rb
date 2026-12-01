@@ -82,7 +82,7 @@ class MeetingParts::AiPanelComponent < ApplicationComponent
   def daily_limit = MeetingPart::Draft.daily_limit
 
   def left_today
-    @left_today ||= user.part_drafts_left_today
+    @left_today ||= user.ai_uses_left_today(MeetingPart::Draft::PURPOSE)
   end
 
   # "Central Time", from "Central Time (US & Canada)": the day's requests reset at midnight where the person is.

@@ -360,6 +360,6 @@ class MeetingPartTest < ActiveSupport::TestCase
     assert_not MeetingPart::Draft.exists?(draft.id)
     assert_not Chat.exists?(draft.chat_id)
     assert_nil Ai::Use.find(draft.use.id).meeting_part_draft_id
-    assert_equal 14, users(:head).part_drafts_left_today
+    assert_equal 14, users(:head).ai_uses_left_today("meeting_part")
   end
 end

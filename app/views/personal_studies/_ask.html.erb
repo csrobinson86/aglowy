@@ -4,7 +4,7 @@
     stays at the bottom of the screen, with the input beside Ask and a shorter line under them (frame
     phone-personal-study.png, _personal_studies.scss). %>
 <% user = Current.user %>
-<% left = user.study_questions_left_today %>
+<% left = user.ai_uses_left_today(PersonalStudy::PURPOSE) %>
 <% label = personal_study.conversation.any? ? "Ask a follow-up" : "Ask a question" %>
 <% limit = PersonalStudy::Question.daily_limit %>
 <% terms = user.may_ask_study_ai? && !user.accepted_ai_terms? %>

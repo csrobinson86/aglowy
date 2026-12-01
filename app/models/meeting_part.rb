@@ -64,7 +64,7 @@ class MeetingPart < ApplicationRecord
                 chat: Chat.new(user: by, purpose: Draft::PURPOSE), use: Ai::Use.new(user: by, purpose: Draft::PURPOSE)).tap do |draft|
         if by != user || !(by.may_prepare_parts_with_ai? && by.accepted_ai_terms?)
           draft.errors.add(:base, :not_allowed, message: "Only the part's owner, as a head or adult with AI drafts turned on, can ask")
-        elsif by.part_drafts_left_today.zero?
+        elsif by.ai_uses_left_today(Draft::PURPOSE).zero?
           draft.errors.add(:base, :limit, message: "You've used today's #{Draft.daily_limit} requests")
         else
           draft.save
