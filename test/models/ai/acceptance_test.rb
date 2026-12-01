@@ -114,6 +114,45 @@ class Ai::AcceptanceTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs(only: PrepWeek::PrepareJob) { users(:child).accept_ai_terms(understood: "1") }
   end
 
+  test "accepting a second time enqueues nothing" do
+    listening_game_week(households(:home))
+    travel_to(LISTENING_GAME_MONDAY) { users(:spouse).accept_ai_terms(understood: "1") }
+    clear_enqueued_jobs
+
+    assert_no_enqueued_jobs { travel_to(LISTENING_GAME_MONDAY) { users(:spouse).accept_ai_terms(understood: "1") } }
+  end
+
+  test "accepting without the box ticked enqueues nothing" do
+    listening_game_week(households(:home))
+
+    assert_no_enqueued_jobs { travel_to(LISTENING_GAME_MONDAY) { users(:spouse).accept_ai_terms(understood: "0") } }
+  end
+
+  # Only accept_ai_terms asks for the weeks; a row saved any other way, as in the console, asks for nothing.
+  test "an acceptance created on its own enqueues nothing, for a household where accept_ai_terms would" do
+    listening_game_week(households(:home)).enable_meeting_prep(by: users(:head))
+    clear_enqueued_jobs
+
+    assert_no_enqueued_jobs do
+      travel_to(LISTENING_GAME_MONDAY) { Ai::Acceptance.create!(user: users(:spouse), version: Rails.configuration.x.ai.terms_version, understood: "1") }
+    end
+  end
+
+  test "accepting inside a transaction enqueues nothing until it commits, then the week's jobs" do
+    listening_game_week(households(:home)).enable_meeting_prep(by: users(:head))
+    clear_enqueued_jobs
+
+    travel_to(LISTENING_GAME_MONDAY) do
+      Ai::Acceptance.transaction do
+        users(:spouse).accept_ai_terms(understood: "1")
+        assert_no_enqueued_jobs
+      end
+    end
+
+    assert_enqueued_with(job: ListeningGame::PrepareJob, args: [ households(:home) ], queue: "ai_batch")
+    assert_enqueued_with(job: PrepWeek::PrepareJob, args: [ households(:home) ], queue: "ai_batch")
+  end
+
   private
     # The helper on, meeting on Tuesdays, and nothing enqueued yet.
     def listening_game_week(household)

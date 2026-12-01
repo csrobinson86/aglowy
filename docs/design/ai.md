@@ -78,6 +78,7 @@ A record, not a boolean (state as records): `user_id`, `version` (integer), `cre
 
 - `config.x.ai.terms_version` holds the version. Raising it shows the notice again to everyone.
 - Acceptance belongs to the person, so it follows them across households, like the rest of their personal settings.
+- Accepting through `user.accept_ai_terms` asks for this week's listening game and Get ready cards in each household where they're an active head or adult and the feature is on, once it commits (`docs/design/listening-game.md`, When it runs; `docs/design/meeting-prep.md`, The owner). Saving an `Ai::Acceptance` any other way asks for nothing.
 - Every AI controller action checks `Current.user.accepted_ai_terms?` and refuses (403) without it. The UI hides the prompt until then, but the server doesn't trust the UI.
 
 ### The request: `Ai::Requestable`
