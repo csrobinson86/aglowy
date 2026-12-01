@@ -4,8 +4,7 @@ require_relative "../support/study_answer_helper"
 # A study on a phone (docs/design/personal-study.md, Pages and routes; docs/design/phone.md, A personal study; frame
 # phone-personal-study.png): the back row with the study's "…", the title and one meta line, Conversation, Notes and
 # Sources as tabs, each answer's pages folded behind "N pages used", and the ask box at the bottom. The list has
-# "+ New ▾" beside its title. answer runs the question's job with the AI stubbed (StudyAnswerHelper), so nothing calls
-# an AI provider.
+# "+ New ▾" beside its title. run_ai_job runs the question's job, answering the provider's request from a saved reply.
 class PersonalStudyPhoneTest < ApplicationSystemTestCase
   include StudyAnswerHelper
 
@@ -171,7 +170,7 @@ class PersonalStudyPhoneTest < ApplicationSystemTestCase
     end
     assert_selector "turbo-cable-stream-source[data-study-ask-target='stream'][connected]", visible: :all
 
-    answer("personal_study_answer")
+    run_ai_job("personal_study_answer")
 
     assert_selector "[role=tab][aria-selected=true]", text: "Conversation"
     within("section[aria-labelledby=study-conversation]") do

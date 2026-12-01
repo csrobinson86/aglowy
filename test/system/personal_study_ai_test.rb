@@ -1,8 +1,8 @@
 require "application_system_test_case"
 require_relative "../support/study_answer_helper"
 
-# Asking in a study's conversation (docs/design/personal-study.md, The study page). answer runs the question's job
-# with the AI stubbed (StudyAnswerHelper), so nothing calls an AI provider.
+# Asking in a study's conversation (docs/design/personal-study.md, The study page). run_ai_job runs the question's job,
+# answering the provider's request from a saved reply.
 class PersonalStudyAiTest < ApplicationSystemTestCase
   include StudyAnswerHelper
 
@@ -25,8 +25,8 @@ class PersonalStudyAiTest < ApplicationSystemTestCase
     end
     assert_selector "turbo-cable-stream-source[data-study-ask-target='stream'][connected]", visible: :all
 
-    answer("personal_study_answer", midway: lambda {
-      assert_selector "ul[aria-live=polite] li", text: "Writing the answer…"
+    run_ai_job("personal_study_answer", midway: lambda {
+      assert_selector "ul[aria-live=polite] li", text: "Searching jw.org and wol.jw.org…"
       assert_no_text "didn't start with God"
     })
 
@@ -52,7 +52,7 @@ class PersonalStudyAiTest < ApplicationSystemTestCase
     assert_selector ".study-question p", exact_text: "How does the ransom fit in?"
     assert_selector "turbo-cable-stream-source[data-study-ask-target='stream'][connected]", visible: :all
 
-    answer("personal_study_not_found")
+    run_ai_job("personal_study_not_found")
 
     within(question_card("How does the ransom fit in?")) do
       assert_selector ".color-bg-subtle", text: "I couldn't find jw.org or wol.jw.org giving a length of time, so I won't guess one."

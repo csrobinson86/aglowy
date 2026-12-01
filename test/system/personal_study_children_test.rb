@@ -1,10 +1,9 @@
 require "application_system_test_case"
 
 # A head turns on personal study with AI for a child, in Settings → Children, and reads the child's studies
-# (docs/design/personal-study.md, Children). The question's job runs here with the AI stubbed; nothing calls a provider.
+# (docs/design/personal-study.md, Children). run_ai_job runs the question's job, answering the provider's request from a
+# saved reply.
 class PersonalStudyChildrenTest < ApplicationSystemTestCase
-  include ActiveJob::TestHelper
-
   setup do
     @study = users(:eli).personal_studies.create!(title: "How did life begin?")
     @study.with_lock { @study.start_note }.update!(body: "<p>Ask about Genesis 1.</p>")
@@ -45,8 +44,9 @@ class PersonalStudyChildrenTest < ApplicationSystemTestCase
     fill_in "Ask a question", with: "Who made the animals?"
     click_on "Ask"
     within(".study-question") { assert_button "Stop" }
+    assert_selector "turbo-cable-stream-source[data-study-ask-target='stream'][connected]", visible: :all
 
-    request = answer("personal_study_answer")
+    request = run_ai_job("personal_study_answer")
 
     assert_includes request, PersonalStudy::Question::YOUNG_READER
     within(".study-question") { assert_text "The publications explain that suffering didn't start with God." }
@@ -116,27 +116,5 @@ class PersonalStudyChildrenTest < ApplicationSystemTestCase
   private
     def child_row(name)
       find("#study-ai li", text: name)
-    end
-
-    # Runs the question's job with moderation passing and Chat#ask_within_purpose standing in for the provider, which
-    # answers with the saved reply (test/fixtures/files/ai/). Returns the text the AI was asked.
-    def answer(name)
-      question = PersonalStudy::Question.asking.sole
-      chat = question.personal_study.chat
-      ask_for_real = chat.method(:ask_within_purpose)
-      body = JSON.parse(file_fixture("ai/#{name}.json").read)
-      asked = nil
-      ask = lambda do |text, stream:|
-        asked = text
-        response = Faraday::Response.new(Faraday::Env.from(status: 200, body: body))
-        chat.to_llm.provider.connection.stub(:post, ->(*, **) { response }) { ask_for_real.call(text) }
-      end
-
-      Ai::Moderation.stub(:flagged?, false) do
-        chat.stub(:ask_within_purpose, ask) do
-          PersonalStudy::Question.stub(:find_by, question) { perform_enqueued_jobs }
-        end
-      end
-      asked
     end
 end

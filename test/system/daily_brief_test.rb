@@ -2,10 +2,8 @@ require "application_system_test_case"
 
 # Today's brief, from the plan alone or written by AI (docs/design/daily-brief.md, The brief; frames brief-today.png,
 # brief-base.png and phone-brief.png), with Another angle, Write it with AI, Turn on AI drafts and Stop. The test queue
-# adapter only enqueues a writing's job; write_brief runs it here with the AI stubbed, so nothing calls an AI provider.
+# adapter only enqueues a writing's job; run_ai_job runs it here, answering the provider's request from a saved reply.
 class DailyBriefSystemTest < ApplicationSystemTestCase
-  include ActiveJob::TestHelper
-
   THREAD = "Patience is letting Jehovah's timing be Jehovah's timing, instead of pushing for a faster, easier one of my own.".freeze
 
   # Tuesday 17 November 2026, 9:00 AM in Hannah's zone, so midnight can't fall between making the brief and opening it,
@@ -196,7 +194,7 @@ class DailyBriefSystemTest < ApplicationSystemTestCase
     assert_accessible
     capture_screens("brief-writing")
 
-    write_brief(thread: "Waiting on Jehovah is trusting that his timing is kinder than mine.")
+    run_ai_job("daily_brief", replace: { THREAD => "Waiting on Jehovah is trusting that his timing is kinder than mine." })
 
     assert_text "Waiting on Jehovah is trusting that his timing is kinder than mine."
     assert_no_text THREAD
@@ -443,24 +441,6 @@ class DailyBriefSystemTest < ApplicationSystemTestCase
   end
 
   private
-    # Runs the queued writing's job with moderation stubbed and the saved reply (test/fixtures/files/ai/daily_brief.json)
-    # given +thread+, through the real Chat#ask_within_purpose with the provider's connection stubbed.
-    def write_brief(thread:)
-      writing = DailyBrief::Writing.writing.sole
-      ask_for_real = writing.chat.method(:ask_within_purpose)
-      body = JSON.parse(file_fixture("ai/daily_brief.json").read.sub(THREAD, thread))
-      ask = lambda do |text, stream:|
-        stream.call(RubyLLM::Chunk.new(role: :assistant, content: "{"))
-        response = Faraday::Response.new(Faraday::Env.from(status: 200, body: body))
-        writing.chat.to_llm.provider.connection.stub(:post, ->(*, **) { response }) { ask_for_real.call(text) }
-      end
-
-      Ai::Moderation.stub(:flagged?, false) do
-        writing.chat.stub(:ask_within_purpose, ask) do
-          DailyBrief::Writing.stub(:find_by, writing) { perform_enqueued_jobs }
-        end
-      end
-    end
 
     # The saved reply's fields and pages (test/fixtures/files/ai/daily_brief.json), as the checks keep them.
     def written_writing
