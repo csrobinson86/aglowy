@@ -96,7 +96,7 @@ class Household::Calendar
     def studies
       return [] unless shown?("family_studies")
 
-      household.family_studies.flat_map { it.occurrences_between(range) }.map { Item.from_session(it) }
+      household.family_studies.occurrences_between(range, zone:).map { Item.from_session(it) }
     end
 
     # One query for the kinds shown; each event's occurrences are expanded in Ruby (Trap 6).
@@ -134,9 +134,12 @@ class Household::Calendar
       "times_#{member.id}"
     end
 
+    def zone
+      ActiveSupport::TimeZone[household.time_zone]
+    end
+
     # The range's days as instants in the household's zone, so a time from another zone lands on the day it shows on.
     def instants
-      zone = ActiveSupport::TimeZone[household.time_zone]
       zone.local(range.first.year, range.first.month, range.first.day)...range.last.next_day.then { zone.local(it.year, it.month, it.day) }
     end
 end

@@ -205,6 +205,34 @@ class Household::CalendarTest < ActiveSupport::TestCase
     assert_equal [ "Your part: Talk", "Hannah: Following Up" ], titles
   end
 
+  # Ten old one-off studies and five more weekly ones change nothing (the audit of 25 Nov, MOD-4). Seven: the sessions,
+  # their studies and household, the repeating studies and their last slots, inside the snapshot's savepoint and release.
+  test "family studies are a fixed number of queries" do
+    others = %w[ meetings assemblies field_service other_events my_times shared_times ]
+    one_study = calendar(WEEK, hide: others)
+    assert_queries_count(7) { assert_equal 1, one_study.items.size }
+
+    10.times { @household.schedule_family_study(starts_on: Date.new(2016 + it, 3, 3), time_of_day: "19:00") }
+    5.times { @household.schedule_family_study(frequency: "weekly", starts_on: Date.new(2026, 11, 18), time_of_day: "18:00") }
+    sixteen_studies = calendar(WEEK, hide: others)
+
+    assert_queries_count(7) { assert_equal 6, sixteen_studies.items.size }
+  end
+
+  # Past the horizon every item is an unsaved slot, which reads the household already loaded. Five: no stored sessions
+  # to preload studies for.
+  test "unsaved study slots are a fixed number of queries" do
+    others = %w[ meetings assemblies field_service other_events my_times shared_times ]
+    past_horizon = Date.new(2027, 9, 6)..Date.new(2027, 9, 12)
+    one_study = calendar(past_horizon, hide: others)
+    assert_queries_count(5) { assert_equal 1, one_study.items.size }
+
+    5.times { @household.schedule_family_study(frequency: "weekly", starts_on: Date.new(2026, 11, 18), time_of_day: "18:00") }
+    six_studies = calendar(past_horizon, hide: others)
+
+    assert_queries_count(5) { assert_equal [ true ] * 6, six_studies.items.map { it.source.new_record? } }
+  end
+
   private
     def calendar(range, hide: [])
       Household::Calendar.new(@household, viewer: users(:grandparent), range:, hide:)

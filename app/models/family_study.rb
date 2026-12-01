@@ -13,6 +13,9 @@ class FamilyStudy < ApplicationRecord
   scope :repeating, -> { where.not(frequency: :once) }
   scope :ongoing, -> { where(ends_on: nil).or(where(ends_on: Date.current.next_day..)) }
   scope :preloaded, -> { includes(:household) }
+  # The repeating studies whose dates can make a slot in the range. Never for stored sessions: a moved one can sit
+  # outside its study's dates (scheduling rule 7).
+  scope :overlapping, ->(range) { where(starts_on: ..range.last).merge(where(ends_on: nil).or(where(ends_on: range.first..))) }
 
   # A wall-clock time in the household's zone, so never shift it by the process zone (gotcha 14).
   self.skip_time_zone_conversion_for_attributes = %i[ time_of_day ]
@@ -53,23 +56,30 @@ class FamilyStudy < ApplicationRecord
     end
   end
 
-  # What the calendar shows on the dates in the range, in the household's zone: the stored sessions that aren't
-  # cancelled, then a repeating study's slots after its last stored one, unsaved, since the generator only stores them
-  # up to its horizon (docs/design/calendar.md, How a calendar is put together). Both reads share one snapshot, so
-  # an extend_sessions committing between them can't move the last slot past sessions the first read missed.
-  def occurrences_between(range)
-    zone = ActiveSupport::TimeZone[household.time_zone]
-
+  # What the calendar shows on the dates in the range, in +zone+, for the studies in scope (household.family_studies):
+  # the stored sessions that aren't cancelled, wherever their study's dates are, then each repeating study's slots after
+  # its last stored one, unsaved, since the generator only stores them up to its horizon (docs/design/calendar.md, How a
+  # calendar is put together). A fixed number of reads, however many studies. They share one snapshot: an
+  # extend_sessions committing between the first and the last would put the last slot past rows the first missed, and
+  # the unsaved slots would start after them, so those dates would show nothing.
+  def self.occurrences_between(range, zone:)
     transaction(isolation: :repeatable_read) do
-      stored = sessions.where(scheduled_at: range.first.in_time_zone(zone)...range.last.tomorrow.in_time_zone(zone), canceled_at: nil).order(:scheduled_at).to_a
-      next stored if once?
+      stored = FamilyStudy::Session.preloaded.where(family_study: all, canceled_at: nil)
+        .where(scheduled_at: range.first.in_time_zone(zone)...range.last.tomorrow.in_time_zone(zone)).order(:scheduled_at).to_a
+      studies = repeating.overlapping(range).to_a
+      last_slots = FamilyStudy::Session.where(family_study: studies).group(:family_study_id).maximum(:recurrence_at)
 
-      last_slot = sessions.maximum(:recurrence_at)
-      unstored_from = last_slot ? last_slot.in_time_zone(zone).to_date.tomorrow : starts_on
-      stored + recurrence.dates(from: [ range.first, unstored_from ].max, through: range.last).map do
-        time = session_time_on(it, zone:)
-        FamilyStudy::Session.new(family_study: self, recurrence_at: time, scheduled_at: time)
-      end
+      stored + studies.flat_map { it.unstored_occurrences_between(range, last_slot: last_slots[it.id], zone:) }
+    end
+  end
+
+  # The unsaved slots in the range after +last_slot+, or from the start when nothing is stored. No queries.
+  def unstored_occurrences_between(range, last_slot:, zone:)
+    unstored_from = last_slot ? last_slot.in_time_zone(zone).to_date.tomorrow : starts_on
+
+    recurrence.dates(from: [ range.first, unstored_from ].max, through: range.last).map do
+      time = session_time_on(it, zone:)
+      FamilyStudy::Session.new(family_study: self, recurrence_at: time, scheduled_at: time)
     end
   end
 
