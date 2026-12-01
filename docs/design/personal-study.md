@@ -82,7 +82,7 @@ One question and its answer.
 - **The daily count reads a usage ledger, not the questions.** `Ai::Use` (`ai_uses`: `user_id` FK not null, `purpose` string not null, `question_id` FK → personal_study_questions, nullable, unique, `on_delete: :nullify`, `created_at`) gets a row in the same transaction that creates a question.
   - When the question ends `failed` or `flagged`, `question.use` (found by `question_id`, never by matching person and purpose) is deleted, so it doesn't count.
   - Deleting a study deletes its questions, and the database nulls their uses' `question_id`, so the rows stay and still count. A use with no question is never deleted except by the purge.
-  - The count is `user.ai_uses.personal_study.where(created_at: midnight..)`, with midnight in the time zone above.
+  - The count is `user.ai_uses_left_today("personal_study")` (`User::AiLimited`): the person's `personal_study` uses since midnight in the time zone above, against the purpose's limit.
   - Rows older than 2 days are purged daily.
 - The reply schema (`Ai::Purpose::PersonalStudyAnswer`):
   - `off_topic` (boolean)

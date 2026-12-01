@@ -34,7 +34,7 @@ class PersonalStudy < ApplicationRecord
       PersonalStudy::Question.new(personal_study: self, user: by, prompt: prompt, young_reader: young_reader, use: Ai::Use.new(user: by, purpose: PURPOSE)).tap do |question|
         if by != user
           question.errors.add(:base, :not_allowed, message: "Only the study's owner can ask in it")
-        elsif by.study_questions_left_today.zero?
+        elsif by.ai_uses_left_today(PURPOSE).zero?
           question.errors.add(:base, :limit, message: "You've asked #{PersonalStudy::Question.daily_limit} questions today. You can ask again after midnight.")
         elsif !(by.may_ask_study_ai? && by.accepted_ai_terms?)
           question.errors.add(:base, :not_allowed, message: "Personal study with AI isn't turned on for you")

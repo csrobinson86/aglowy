@@ -72,7 +72,7 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
 
     assert_predicate @writing.reload, :flagged?
     assert_not Ai::Use.exists?(daily_brief_writing_id: @writing.id)
-    assert_equal 3, @user.daily_brief_writings_left_today
+    assert_equal 3, @user.ai_uses_left_today("daily_brief")
   end
 
   test "a provider error ends failed, deletes the use, and is reported once with the purpose and the writing" do
@@ -222,7 +222,7 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
 
     assert_predicate @writing, :stopped?
     assert Ai::Use.exists?(daily_brief_writing_id: @writing.id)
-    assert_equal 2, @user.daily_brief_writings_left_today
+    assert_equal 2, @user.ai_uses_left_today("daily_brief")
   end
 
   test "Stop on one already failed changes nothing" do
@@ -232,7 +232,7 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
     assert_not @writing.stop
 
     assert_predicate @writing.reload, :failed?
-    assert_equal 3, @user.daily_brief_writings_left_today
+    assert_equal 3, @user.ai_uses_left_today("daily_brief")
   end
 
   test "the brief's writing is the newest written one" do

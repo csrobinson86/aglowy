@@ -13,7 +13,7 @@
   <%= primer_form_with(model: @personal_study, url: household_personal_studies_path) do |f| %>
     <%# A question at the day's limit would only be refused, so none is offered then. %>
     <% user = Current.user %>
-    <% asks = user.may_ask_study_ai? && user.accepted_ai_terms? && user.study_questions_left_today.positive? %>
+    <% asks = user.may_ask_study_ai? && user.accepted_ai_terms? && user.ai_uses_left_today(PersonalStudy::PURPOSE).positive? %>
     <%= render PersonalStudies::StudyForm.new(f, submit_label: "Start study", collections: user.collections.for_studies.positioned,
                                                  fields: asks ? %i[ title collection question ] : %i[ title collection ],
                                                  first_question: @first_question, cancel_path: household_personal_studies_path) %>

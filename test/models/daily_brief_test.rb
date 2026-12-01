@@ -285,7 +285,7 @@ class DailyBriefTest < ActiveSupport::TestCase
     @user.accept_ai_terms(understood: "1")
     brief = DailyBrief.for(@user)
     6.times { daily_brief_writing(brief, status: "failed").use.destroy! }
-    assert_equal 3, @user.daily_brief_writings_left_today
+    assert_equal 3, @user.ai_uses_left_today("daily_brief")
 
     assert_refused(:limit) { brief.write(by: @user) }
   end
