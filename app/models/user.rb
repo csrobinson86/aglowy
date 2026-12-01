@@ -49,6 +49,14 @@ class User < ApplicationRecord
     where(Arel::Nodes::NamedFunction.new("COALESCE", [ arel_table[:time_zone], household_zone.arel, Arel::Nodes.build_quoted("UTC") ]).in(zones))
   end
 
+  # The people whose calendar_time_zone is one of +zones+, by the same rule in SQL: keep the two in step. The daily brief
+  # job asks for each date's zones (DailyBrief::Plan.without_prepared_brief_today).
+  scope :calendar_time_zone_in, ->(zones) do
+    household_zone = Household.joins(:memberships).merge(Membership.active).where(Membership.arel_table[:user_id].eq(arel_table[:id]))
+      .order(:name, :id).limit(1).select(:time_zone)
+    where(Arel::Nodes::NamedFunction.new("COALESCE", [ arel_table[:time_zone], household_zone.arel, Arel::Nodes.build_quoted("UTC") ]).in(zones))
+  end
+
   validates :name, presence: true
   # The database checks it too (users_avatar_color_check); this gives a refused color a message.
   validates :avatar_color, inclusion: { in: Avatar::Palette::COLORS }
@@ -115,7 +123,7 @@ class User < ApplicationRecord
   end
 
   # The zone their own times are in, and the phone feed: their profile's, else their first active household's by name
-  # then id, else UTC (docs/design/calendar.md, The person's own zone).
+  # then id, else UTC (docs/design/calendar.md, The person's own zone). User.calendar_time_zone_in is the same rule in SQL.
   def calendar_time_zone
     time_zone || active_households.order(:name, :id).first&.time_zone || "UTC"
   end

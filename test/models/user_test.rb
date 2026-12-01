@@ -568,4 +568,24 @@ class UserTest < ActiveSupport::TestCase
     assert_equal "UTC", users(:head).reload.limit_time_zone
     assert_includes User.at_local_hour(3, now:), users(:head), "the parents household, in UTC, is the only active one"
   end
+
+  # The morning job's clock in SQL (docs/design/daily-brief.md, The morning job): calendar_time_zone's rule.
+  test "calendar_time_zone_in agrees with calendar_time_zone: their own zone, else their first active household's by name, else UTC" do
+    households(:home).update!(time_zone: "Auckland")
+    households(:parents).update!(time_zone: "Tokyo")
+    users(:spouse).update!(time_zone: "Eastern Time (US & Canada)")
+    # Hannah's oldest seat is The Head Family's, but The Grandparent Family comes first by name.
+    memberships(:head_in_home).update_column(:created_at, 2.years.ago)
+
+    { spouse: "Eastern Time (US & Canada)", head: "Tokyo", staff: "UTC" }.each do |name, zone|
+      assert_equal zone, users(name).calendar_time_zone
+      assert_includes User.calendar_time_zone_in([ zone ]), users(name)
+      assert_not_includes User.calendar_time_zone_in(ActiveSupport::TimeZone.all.map(&:name) - [ zone ]), users(name)
+    end
+
+    memberships(:head_in_parents).update_column(:active, false)
+
+    assert_equal "Auckland", users(:head).reload.calendar_time_zone
+    assert_includes User.calendar_time_zone_in([ "Auckland" ]), users(:head), "not an inactive seat's household"
+  end
 end
