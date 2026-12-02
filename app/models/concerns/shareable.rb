@@ -1,5 +1,5 @@
 # Shared, read-only, with households its owner (the record's user) belongs to, one sharing per household.
-# Leaving a household ends the owner's shares there for good: Membership#deactivate deletes them, and
+# Leaving a household ends the owner's shares there for good: User#leave deletes them (stop_sharing_all_with), and
 # shared_with joins the owner's active membership as a second guard, so rejoining never brings an old
 # share back (docs/design/meeting-notes.md, "Leaving ends a share for good"; docs/design/goals.md, Goal::Sharing).
 module Shareable
@@ -14,6 +14,17 @@ module Shareable
     scope :shared_with, ->(household) do
       where(id: unscoped.joins(:sharings).where(sharings: { household_id: household }).select(:id))
         .where(user_id: household.memberships.active.select(:user_id))
+    end
+  end
+
+  class_methods do
+    # Ends the shares of the relation's records in +household+, and their "shared with you" notifications there, as
+    # leaving does (User#leave): user.goals.stop_sharing_all_with(household). Through an association this runs in its
+    # scope, so select(:id) is that person's records. A kind that stays quiet when shared has no notifications to find.
+    def stop_sharing_all_with(household)
+      sharings = reflect_on_association(:sharings)
+      sharings.klass.where(household:, sharings.foreign_key => select(:id)).delete_all
+      Notification.where(household:, subject_type: polymorphic_name, subject_id: select(:id)).withdraw
     end
   end
 

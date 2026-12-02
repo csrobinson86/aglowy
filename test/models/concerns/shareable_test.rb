@@ -85,4 +85,33 @@ class ShareableTest < ActiveSupport::TestCase
 
     assert_not Notification.exists?(subject_type: "MeetingNote", subject_id: note.id)
   end
+
+  # Leaving a household ends the person's shares there (User#leave), one call per kind on their records.
+  [ MeetingNote, Goal, MeetingPart, DailyBrief ].each do |model|
+    test "stop_sharing_all_with on a person's #{model.model_name.human.pluralize.downcase} ends their shares and notifications in that household only" do
+      mine, theirs = own(model, users(:head)), own(model, users(:spouse))
+      mine.share_with(households(:home))
+      mine.share_with(households(:parents))
+      theirs.share_with(households(:home))
+
+      users(:head).public_send(model.model_name.plural).stop_sharing_all_with(households(:home))
+
+      assert_equal [ households(:parents) ], mine.reload.shared_households
+      assert_equal [ households(:home) ], theirs.reload.shared_households
+      # A daily brief tells nobody when it's shared (notifies_when_shared?).
+      notified = model != DailyBrief
+      assert_equal (notified ? [ households(:parents).id ] : []), Notification.where(subject: mine).distinct.pluck(:household_id)
+      assert_equal notified, Notification.exists?(subject: theirs, household: households(:home))
+    end
+  end
+
+  private
+    def own(model, user)
+      case model.name
+      when "MeetingNote" then user.start_meeting_note(kind: "midweek", week_of: Date.new(2026, 11, 23))
+      when "Goal" then user.goals.create!(title: "Read the Psalms", target_on: Date.new(2027, 2, 28), set_by: user)
+      when "MeetingPart" then { users(:head) => meeting_parts(:head_conversation), users(:spouse) => meeting_parts(:spouse_talk) }.fetch(user)
+      when "DailyBrief" then user.daily_briefs.create!(on: Date.new(2026, 11, 17), plan: {})
+      end
+    end
 end

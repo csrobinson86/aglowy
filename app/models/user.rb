@@ -1,5 +1,5 @@
 class User < ApplicationRecord
-  include AiLimited, Avatarable, Notifiable, StudyGuidePreparable
+  include AiLimited, Avatarable, Departable, Notifiable, StudyGuidePreparable
 
   has_one :identity, dependent: :destroy
   has_many :memberships, dependent: :destroy
@@ -220,46 +220,6 @@ class User < ApplicationRecord
   # transaction. The unique index on (user_id, kind, week_of) settles two starts at once.
   def start_meeting_note(kind:, week_of:)
     meeting_notes.create_or_find_by!(kind: kind, week_of: week_of, &:build_parts)
-  end
-
-  # Membership#deactivate calls this inside its transaction, so the shares end with the membership, and their
-  # "shared with you" notifications there with them.
-  def stop_sharing_meeting_notes_with(household)
-    MeetingNote::Sharing.where(household: household, meeting_note: meeting_notes).delete_all
-    Notification.where(household: household, subject_type: "MeetingNote", subject_id: meeting_notes.select(:id)).withdraw
-  end
-
-  # Membership#deactivate calls this inside its transaction too, so personal goals stop being shared there as well.
-  def stop_sharing_goals_with(household)
-    Goal::Sharing.where(household: household, goal: goals).delete_all
-    Notification.where(household: household, subject_type: "Goal", subject_id: goals.select(:id)).withdraw
-  end
-
-  # And meeting parts, so a part is private again after leaving, even on rejoining.
-  def stop_sharing_meeting_parts_with(household)
-    MeetingPart::Sharing.where(household: household, meeting_part: meeting_parts).delete_all
-    Notification.where(household: household, subject_type: "MeetingPart", subject_id: meeting_parts.select(:id)).withdraw
-  end
-
-  # And daily briefs, so today's thought is private again after leaving. They make no notifications to withdraw.
-  def stop_sharing_daily_briefs_with(household)
-    DailyBrief::Sharing.where(household: household, daily_brief: daily_briefs).delete_all
-  end
-
-  # And clears who that household's go bags are for, so they read "For everyone" (docs/design/go-bags.md, GoBag).
-  def stop_being_go_bag_owner_in(household)
-    household.go_bags.where(for_user: self).update_all(for_user_id: nil, updated_at: Time.current)
-  end
-
-  # Membership#deactivate calls this under the household's lock, so a step naming only someone who left can
-  # still be finished. Done steps keep their assignments and ticks as history (docs/design/goals.md,
-  # "Leaving a household"). A person's tick on a named step always has an assignment beside it.
-  def leave_open_goal_steps_in(household)
-    named_steps = household.goal_steps.where(id: Goal::Step::Assignment.where(user: self).select(:step_id))
-    open_steps = named_steps.includes(:assignments, :completions).reject(&:done?)
-
-    Goal::Step::Completion.where(user: self, step: open_steps).delete_all
-    Goal::Step::Assignment.where(user: self, step: open_steps).delete_all
   end
 
   # That week's Life and Ministry and Weekend notes, in that order. One not started yet is a new, unsaved note.

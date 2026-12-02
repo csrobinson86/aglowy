@@ -96,6 +96,7 @@ end
 - **The foreign key sits on `identities.user_id`.** Every login needs a person; not every person needs a login. A login-less User is a User with no Identity row.
 - **Role lives on Membership.** The same person can be head of their own household and an adult child in their parents'.
 - **Personal content never points at a Membership.** Leaving a household deactivates the seat and touches nothing the person owns.
+- **Leaving runs `User#leave(household)`** (`User::Departable`), inside `Membership#deactivate`'s transaction and lock: it ends the person's shares there, takes them off open goal steps there and clears go bags that were for them there. A new `Shareable` kind goes in `User::Departable::SHAREABLE_ASSOCIATIONS`; a test fails until it does.
 - **Per request:** `current_identity` → `Current.user` → the active Membership for the `household_id` in the URL → `Current.household`. A person with no active Membership in that household gets a 404, not a 403, so the household's existence isn't confirmed.
 - **Authorization:** Pundit's `pundit_user` is `Current.membership`. It is nil outside a household URL; policies for actions there must not read it.
 
