@@ -266,9 +266,13 @@ class Household < ApplicationRecord
   end
 
   # Each go-bag item we have whose use-by date is from today to a month later reminds the heads and adults, once for
-  # each date (docs/design/go-bags.md, The use-by reminder).
+  # each date (docs/design/go-bags.md, The use-by reminder). The heads and adults are read once for all the items.
   def remind_about_go_bag_use_by
-    go_bag_items.use_by_reminder_due(today).each(&:remind_about_use_by_now)
+    items = go_bag_items.use_by_reminder_due(today).to_a
+    return if items.none?
+
+    people = memberships.active.where(role: %w[ head adult ]).includes(:user).map(&:user)
+    items.each { it.remind_about_use_by_now(household: self, people:) }
   end
 
   private

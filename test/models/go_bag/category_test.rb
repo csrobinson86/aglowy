@@ -6,33 +6,44 @@ class GoBag::CategoryTest < ActiveSupport::TestCase
     @household = households(:home)
   end
 
-  test "a new category goes last" do
-    category = @household.go_bag_categories.create!(name: "For the car")
+  test "add puts a new category last" do
+    category = @household.go_bag_categories.new(name: "For the car")
 
+    assert category.add
     assert_equal 3, category.position
     assert_equal category, @household.go_bag_categories.last
   end
 
-  test "the first category in a household is at position 1" do
-    assert_equal 1, households(:parents).go_bag_categories.create!(name: "Water").position
+  test "the first category added in a household is at position 1" do
+    category = households(:parents).go_bag_categories.new(name: "Water")
+
+    assert category.add
+    assert_equal 1, category.position
   end
 
-  test "a household has at most 50 categories" do
-    (GoBag::Category::LIMIT - 2).times { |i| @household.go_bag_categories.create!(name: "Category #{i}") }
+  test "add refuses the 51st category" do
+    (GoBag::Category::LIMIT - 2).times { |i| assert @household.go_bag_categories.new(name: "Category #{i}").add }
+    category = @household.go_bag_categories.new(name: "One more")
 
-    category = @household.go_bag_categories.create(name: "One more")
-
+    assert_not category.add
     assert_not category.persisted?
     assert_includes category.errors[:base], "The household already has 50 go-bag categories, the most it can have"
   end
 
   test "the limit and the position are worked out under the household's lock" do
-    assert_queries_match(/FOR UPDATE/) { @household.go_bag_categories.create!(name: "For the car") }
+    assert_queries_match(/FOR UPDATE/) { assert @household.go_bag_categories.new(name: "For the car").add }
+  end
+
+  test "checking a category takes no lock and sets no position" do
+    category = @household.go_bag_categories.new(name: "For the car")
+
+    assert_no_queries_match(/FOR UPDATE/) { assert category.valid? }
+    assert_nil category.position
   end
 
   test "with_items_counts counts each category's items and the bags they're in, in position order, empty ones too" do
     go_bags(:charlies).items.create!(name: "Canned beans", category: go_bag_categories(:water_food))
-    @household.go_bag_categories.create!(name: "Pets")
+    @household.go_bag_categories.new(name: "Pets").add
 
     counts = @household.go_bag_categories.with_items_counts.map { [ it.name, it.items_count, it.bags_count ] }
 

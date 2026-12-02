@@ -17,7 +17,9 @@ class GoBagTest < ActiveSupport::TestCase
   end
 
   test "the bag limit is checked under the household's lock" do
-    assert_queries_match(/FOR UPDATE/) { @household.go_bags.create!(name: "Car kit", created_by: users(:spouse)) }
+    assert_queries_match(/FOR UPDATE/) do
+      assert @household.go_bags.create_with_suggestions({ name: "Car kit" }, suggested: false, by: users(:spouse)).persisted?
+    end
   end
 
   test "a bag needs a name" do
@@ -44,7 +46,23 @@ class GoBagTest < ActiveSupport::TestCase
   test "who a bag is for is checked under the household's lock" do
     bag = go_bags(:family)
 
-    assert_queries_match(/FOR UPDATE/) { bag.update!(for_user: users(:eli)) }
+    assert_queries_match(/FOR UPDATE/) { assert bag.revise(for_user_id: users(:eli).id) }
+    assert_equal users(:eli), bag.reload.for_user
+  end
+
+  test "checking a bag takes no lock" do
+    bag = @household.go_bags.new(name: "Eli's bag", for_user: users(:eli), created_by: users(:spouse))
+
+    assert_no_queries_match(/FOR UPDATE/) { assert bag.valid? }
+  end
+
+  test "revise refuses someone who isn't an active member and saves nothing" do
+    bag = go_bags(:family)
+
+    assert_not bag.revise(name: "Renamed", for_user_id: users(:former).id)
+    assert_includes bag.errors[:for_user], "must be an active member of the household"
+    assert_equal "Family go bag", bag.reload.name
+    assert_nil bag.for_user_id
   end
 
   test "create_with_suggestions without suggestions makes an empty bag" do
@@ -103,7 +121,7 @@ class GoBagTest < ActiveSupport::TestCase
   end
 
   test "create_with_suggestions saves nothing when the suggested categories don't fit" do
-    (GoBag::Category::LIMIT - 2).times { |i| @household.go_bag_categories.create!(name: "Category #{i}") }
+    (GoBag::Category::LIMIT - 2).times { |i| @household.go_bag_categories.new(name: "Category #{i}").add }
     bag = nil
 
     assert_no_difference [ -> { GoBag.count }, -> { GoBag::Category.count }, -> { GoBag::Item.count } ] do
@@ -115,7 +133,7 @@ class GoBagTest < ActiveSupport::TestCase
   end
 
   test "create_with_suggestions inside a caller's transaction still saves nothing when the categories don't fit" do
-    (GoBag::Category::LIMIT - 2).times { |i| @household.go_bag_categories.create!(name: "Category #{i}") }
+    (GoBag::Category::LIMIT - 2).times { |i| @household.go_bag_categories.new(name: "Category #{i}").add }
     saved = nil
 
     assert_no_difference [ -> { GoBag.count }, -> { GoBag::Category.count }, -> { GoBag::Item.count } ] do

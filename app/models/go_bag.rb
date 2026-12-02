@@ -52,6 +52,16 @@ class GoBag < ApplicationRecord
     end || false
   end
 
+  # The edit form's fields, saved behind the household's lock, which Membership#deactivate takes, so the person the bag is
+  # for can't leave between the check and the save. False, with errors, when it's refused.
+  def revise(attributes)
+    transaction do
+      household.lock!
+      assign_attributes(attributes)
+      save
+    end
+  end
+
   # These count the loaded items, so a list of GoBag.preloaded asks nothing more.
   def items_count
     items.size
@@ -98,25 +108,24 @@ class GoBag < ApplicationRecord
     def add_suggested_items
       GoBag::Suggestions.new.categories.each do |suggested|
         category = household.go_bag_categories.find_by(suggestion_key: suggested.key) ||
-          household.go_bag_categories.create!(name: suggested.name, suggestion_key: suggested.key)
+          household.go_bag_categories.new(name: suggested.name, suggestion_key: suggested.key).tap { raise ActiveRecord::RecordInvalid, it unless it.add }
         suggested.items.each { items.create!(name: it.name, quantity: it.quantity, category:) }
       end
     end
 
-    # Behind the household's lock, which save's transaction holds until the row is in, so two bags made at once can't
+    # Only a check: save_with_suggestions holds the household's lock until the row is in, so two bags made at once can't
     # both be the 20th.
     def within_the_limit
       return unless household
 
-      household.lock!
       errors.add(:base, "The household already has #{LIMIT} go bags, the most it can have") if household.go_bags.count >= LIMIT
     end
 
-    # Behind the lock Membership#deactivate takes, so the person can't leave between this check and the save.
+    # Only a check: save_with_suggestions and revise hold the lock Membership#deactivate takes, so the person can't leave
+    # between this check and the save.
     def for_an_active_member
       return unless household
 
-      household.lock!
       errors.add(:for_user, "must be an active member of the household") unless household.memberships.active.exists?(user_id: for_user_id)
     end
 end

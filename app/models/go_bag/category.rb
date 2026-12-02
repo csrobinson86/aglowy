@@ -20,15 +20,21 @@ class GoBag::Category < ApplicationRecord
       .select("go_bag_categories.*", "COUNT(go_bag_items.id) AS items_count", "COUNT(DISTINCT go_bag_items.go_bag_id) AS bags_count")
   end
 
+  # Saves a new category last, behind the household's lock, held until the row is in, so two added at once can't both be
+  # the 50th, nor take the same position. False, with errors, when it's refused.
+  def add
+    transaction do
+      household.lock!
+      self.position = household.go_bag_categories.maximum(:position).to_i + 1
+      save
+    end
+  end
+
   private
-    # Behind the household's lock, which save's transaction holds until the row is in, so two categories added at once
-    # can't both be the 50th, nor take the same position. A new category goes last.
+    # Only a check: add holds the household's lock.
     def within_the_limit
       return unless household
 
-      household.lock!
-      categories = household.go_bag_categories
-      errors.add(:base, "The household already has #{LIMIT} go-bag categories, the most it can have") if categories.count >= LIMIT
-      self.position = categories.maximum(:position).to_i + 1
+      errors.add(:base, "The household already has #{LIMIT} go-bag categories, the most it can have") if household.go_bag_categories.count >= LIMIT
     end
 end

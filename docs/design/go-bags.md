@@ -67,11 +67,11 @@ All reached through `Current.household`.
 | `household_id` | uuid | FK → households, not null, cascade | |
 | `name` | string | not null, `encrypts :name` | "Family go bag" |
 | `kept_at` | string | nullable, `encrypts :kept_at` | Where the bag is kept: "the hall closet". Shown as "Kept in the hall closet" |
-| `for_user_id` | uuid | FK → users, nullable, `on_delete: :nullify` | The person it's for. Null means everyone. Must be an active member of the household (validated under `household.lock!`, so it can't land just after that person leaves) |
+| `for_user_id` | uuid | FK → users, nullable, `on_delete: :nullify` | The person it's for. Null means everyone. Must be an active member of the household (validated; `create_with_suggestions` and `bag.revise(attributes)`, the edit, save under `household.lock!`, so it can't land just after that person leaves) |
 | `created_by_id` | uuid | FK → users, not null | |
 
 - Bags are listed in the order they were made (by id, which is UUIDv7). Never sort by name in SQL, since it's encrypted.
-- At most 20 bags in a household (validated under `household.lock!`).
+- At most 20 bags in a household (validated; `create_with_suggestions` takes `household.lock!` before the save). The validations only check: the write methods take the lock.
 - `GoBag.preloaded` includes items with their acquisitions and categories, so the list and a bag's page count without a query per item.
 - `Membership#deactivate` sets `for_user_id` to null on that household's bags for the person leaving, in the same transaction (`user.stop_being_go_bag_owner_in(household)`, an explicit step beside the others, not a callback). The bag then reads "For everyone".
 
@@ -84,7 +84,7 @@ All reached through `Current.household`.
 | `position` | integer | not null | New categories go last. Listed by position |
 | `suggestion_key` | string | nullable, unique with `household_id` | Set on categories made from the suggestions (`water_food`), so a later bag's suggestions reuse the same category even after it's renamed. Not shown anywhere |
 
-- At most 50 categories in a household (validated under `household.lock!`, which also sets the next `position`).
+- At most 50 categories in a household (validated). `category.add` saves a new one: it takes `household.lock!`, then sets the next `position`, so two added at once can't both be the 50th or share a position. A rename is a plain `update`.
 - `category.destroy` keeps the items: `go_bag_items.category_id` is `on_delete: :nullify`, so they show under "No category".
 
 ### `GoBag::Item`
@@ -99,7 +99,7 @@ All reached through `Current.household`.
 | `use_by` | date | nullable | |
 
 - On a bag's page, items are grouped by category in the categories' order, with "No category" last. Within a group they're in the order they were added.
-- At most 200 items in a bag (validated under `household.lock!`).
+- At most 200 items in a bag (validated; `item.save_with` takes `household.lock!` before saving a new item).
 
 ### `GoBag::Item::Acquisition`
 
@@ -121,7 +121,7 @@ A PORO in `app/models/go_bag/suggestions.rb` that reads `config/go_bag_suggestio
 
 `household.go_bags.create_with_suggestions(attributes, by:)` creates the bag. When "Start with suggested items" is ticked, in the same transaction and under `household.lock!` it:
 
-1. Finds each suggested category by `suggestion_key`, or creates it last.
+1. Finds each suggested category by `suggestion_key`, or adds it last (`category.add`).
 2. Adds the suggested items to the bag, none of them acquired, so they all start as "To buy".
 
 The list (Aglowy's own words; the stories can tidy the wording):
@@ -188,7 +188,7 @@ A new notification kind, added by its own story as `docs/design/notifications.md
 - **Each reminder shows its own date.** The item and bag names and the link come from the subject when it's shown, as for other kinds, but the date comes from `data["use_by"]`, like the weekly preview's `week_of`. So after a date changes, the older reminder still says the date it was sent for. A date isn't personal, so storing it keeps to the notifications rule.
 - **Once for each date.** The dedupe key is `go_bag_use_by:<item id>:<use_by>`, so the daily job never sends it twice. A new use-by date makes a new key, so the next date gets its own reminder. An item with no date, an item we don't have, and a date already past get nothing.
 - **Right away for a date already close.** When an item is saved or ticked with a use-by date already inside the 30 days (today included), `item.remind_about_use_by_later` sends the reminder straight away, with the same dedupe key. Otherwise a date set for today after the 8 AM run would never get one. The daily job then finds it already sent.
-- **Job:** `Notification::GoBagUseByJob`, every hour at minute 20 (`config/recurring.yml`): `Household.at_local_hour(8).find_each(&:remind_about_go_bag_use_by)`.
+- **Job:** `Notification::GoBagUseByJob`, every hour at minute 20 (`config/recurring.yml`): `Household.at_local_hour(8).find_each(&:remind_about_go_bag_use_by)`. A run reads the household's heads and adults once and passes them, with the household, to each due item's `remind_about_use_by_now(household:, people:)`. Called on its own, as `GoBag::Item::UseByReminderJob` does, the item reads them itself.
 - **The subject goes with the item.** `GoBag::Item` gets `has_many :notifications, as: :subject, dependent: :delete_all`, as the other subjects do, so removing an item or its bag removes its reminders.
 - **Settings → Notifications** offers the kind to anyone who is a head or adult in some household. Label "Go bag use-by dates", description "A month before something in a go bag needs replacing. Heads and adults." Icon `briefcase`, in yellow.
 - Widen the `kind` check constraints on `notifications` and `notification_settings`.
