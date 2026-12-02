@@ -46,7 +46,7 @@ Bookmarks are private, like everything in Mine (`docs/design/app-shell.md`).
 - `user.bookmarks.matching(text)`: collection name, tag name and the scripture's book run in SQL (when `Bible::Book.match(text)` finds books, `scripture LIKE '<book number>:%'` for each). Titles and comments are encrypted, so they're matched in Ruby on the decrypted values. A person has at most 2,000 bookmarks, so `matching` loads them (`preloaded`), keeps those that match either way, and the page paginates that list. Never search `title` or `comment` in SQL.
 - `kind`: `:page` or `:scripture`.
 
-### `User`
+### `User` (`User::Bookmarking`)
 
 - `has_many :bookmarks, dependent: :delete_all`
 - `bookmark_for(url: nil, scripture: nil)`: the person's bookmark for a page or scripture, or nil.
