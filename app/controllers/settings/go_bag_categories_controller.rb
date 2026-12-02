@@ -17,7 +17,7 @@ class Settings::GoBagCategoriesController < ApplicationController
     authorize GoBag::Category
     @adding = Current.household.go_bag_categories.new(category_params)
 
-    if @adding.save
+    if @adding.add
       redirect_to household_settings_go_bag_categories_path, notice: "Category added."
     else
       render :index, status: :unprocessable_content

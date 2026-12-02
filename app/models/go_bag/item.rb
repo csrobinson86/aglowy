@@ -73,9 +73,10 @@ class GoBag::Item < ApplicationRecord
   end
 
   # The item form's fields and its "We have it" box, saved together or not at all. have is the box's value, "0" or
-  # "1" from a form; nil leaves the tick as it was.
+  # "1" from a form; nil leaves the tick as it was. A new item is saved behind the household's lock (within_the_limit).
   def save_with(have:, by:)
     transaction do
+      household.lock! if new_record?
       next false unless save
 
       if have.nil? then remind_about_use_by_later
@@ -96,16 +97,18 @@ class GoBag::Item < ApplicationRecord
 
   # The reminder for the item's date, to each of the household's active heads and adults, once for each date. Reread
   # under its lock, and "we have it" under one too, both held until the notifications are in, so a removal, an untick
-  # or a new date either comes first and leaves nothing to send, or waits (and a removal takes them).
-  def remind_about_use_by_now
+  # or a new date either comes first and leaves nothing to send, or waits (and a removal takes them). The daily run
+  # passes its household and those people, read once for all its items; otherwise they're read here.
+  def remind_about_use_by_now(household: nil, people: nil)
     transaction do
       lock!
+      household ||= self.household
       today = household.today
       next unless use_by&.between?(today, today + SOON) && Acquisition.lock.exists?(item_id: id)
 
-      household.memberships.active.where(role: %w[ head adult ]).includes(:user).each do |membership|
-        membership.user.notify(kind: "go_bag_use_by", household:, subject: self, data: { use_by: use_by.iso8601 },
-                               dedupe_key: "go_bag_use_by:#{id}:#{use_by.iso8601}")
+      (people || household.memberships.active.where(role: %w[ head adult ]).includes(:user).map(&:user)).each do |person|
+        person.notify(kind: "go_bag_use_by", household:, subject: self, data: { use_by: use_by.iso8601 },
+                      dedupe_key: "go_bag_use_by:#{id}:#{use_by.iso8601}")
       end
     end
   rescue ActiveRecord::RecordNotFound
@@ -123,12 +126,11 @@ class GoBag::Item < ApplicationRecord
       errors.add(:category, "must be one of the household's categories") unless category&.household_id == go_bag.household_id
     end
 
-    # Behind the household's lock, which save's transaction holds until the row is in, so two items added at once can't
-    # both be the 200th.
+    # Only a check: save_with holds the household's lock until a new row is in, so two items added at once can't both be
+    # the 200th.
     def within_the_limit
       return unless go_bag
 
-      household.lock!
       errors.add(:base, "This bag already has #{LIMIT} items, the most it can have") if go_bag.items.count >= LIMIT
     end
 end

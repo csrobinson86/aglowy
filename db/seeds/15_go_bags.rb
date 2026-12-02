@@ -18,7 +18,7 @@ unless find_seeded(rivera.go_bags, name: "Family go bag")
 end
 
 unless find_seeded(rivera.go_bags, name: "Car kit")
-  for_the_car = find_seeded(rivera.go_bag_categories, name: "For the car") || rivera.go_bag_categories.create!(name: "For the car")
+  for_the_car = find_seeded(rivera.go_bag_categories, name: "For the car") || seeded!(rivera.go_bag_categories.new(name: "For the car").tap(&:add))
   bag = rivera.go_bags.create!(name: "Car kit", kept_at: "the trunk of the car", created_by: maria)
   bag.items.create!(name: "Jumper cables", category: for_the_car).acquire(by: maria)
   bag.items.create!(name: "Ice scraper", category: for_the_car)

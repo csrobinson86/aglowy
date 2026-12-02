@@ -187,7 +187,28 @@ class Household::GoBagRemindersTest < ActiveSupport::TestCase
     assert_not Notification.exists?(subject_type: "GoBag::Item", subject_id: @water.id)
   end
 
+  test "the daily reminder reads the household and its people once" do
+    @water.update!(use_by: Date.new(2026, 12, 7))
+    one = reads_of_the_daily_reminder
+
+    go_bag_items(:batteries).update!(use_by: Date.new(2026, 12, 8))
+    go_bag_items(:flashlight).tap { it.update!(use_by: Date.new(2026, 12, 9)) }.acquire(by: users(:spouse))
+    go_bags(:charlies).items.create!(name: "Snack", use_by: Date.new(2026, 12, 10)).acquire(by: users(:spouse))
+
+    assert_equal one, reads_of_the_daily_reminder, "four due items read no more than one"
+    assert_equal 8, Notification.where(kind: "go_bag_use_by").count
+  end
+
   private
+    # How many times the daily run loads bags, households and memberships. Not each new notification's unread count,
+    # whose EXISTS reads memberships too: that's the notification's own, one per person reminded.
+    def reads_of_the_daily_reminder
+      queries = []
+      callback = ->(*, payload) { queries << payload[:sql] unless payload[:cached] }
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { eight_am_on_november_17 { @household.remind_about_go_bag_use_by } }
+      %w[ go_bags households memberships ].index_with { |table| queries.grep(/\ASELECT "#{table}"\.\* FROM "#{table}"/).size }
+    end
+
     def reminders_for(item)
       Notification.where(subject: item)
     end

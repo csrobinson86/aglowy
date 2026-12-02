@@ -45,7 +45,7 @@ class GoBagsController < ApplicationController
   def update
     authorize @go_bag
 
-    if @go_bag.update(go_bag_params)
+    if @go_bag.revise(go_bag_params)
       redirect_to household_go_bag_path(id: @go_bag), notice: "Go bag updated."
     else
       render :edit, status: :unprocessable_content

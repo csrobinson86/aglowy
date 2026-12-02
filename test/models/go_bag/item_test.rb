@@ -135,7 +135,11 @@ class GoBag::ItemTest < ActiveSupport::TestCase
   end
 
   test "the item limit is checked under the household's lock" do
-    assert_queries_match(/FOR UPDATE/) { @bag.items.create!(name: "Whistle") }
+    assert_queries_match(/FOR UPDATE/) { assert @bag.items.new(name: "Whistle").save_with(have: nil, by: users(:spouse)) }
+  end
+
+  test "checking a new item takes no lock" do
+    assert_no_queries_match(/FOR UPDATE/) { assert @bag.items.new(name: "Whistle").valid? }
   end
 
   test "an item stays in its bag" do
