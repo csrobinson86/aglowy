@@ -279,4 +279,57 @@ class FamilyStudy::SessionTest < ActiveSupport::TestCase
     session.update!(canceled_at: Time.current)
     assert session.reload.canceled?
   end
+
+  # A household's time zone change (Household#update_settings): what each session moves to so it keeps its local time
+  # (gotchas 14 and 21). Chicago to New York, a 7:00 AM study.
+  CHICAGO, NEW_YORK = ActiveSupport::TimeZone["Central Time (US & Canada)"], ActiveSupport::TimeZone["Eastern Time (US & Canada)"]
+
+  test "moves_for_zone_change moves both columns of a session ahead" do
+    ahead = chicago_study("weekly").sessions.find_by!(recurrence_at: Time.utc(2026, 11, 17, 13))
+
+    travel_to Time.utc(2026, 11, 14, 12) do
+      assert_equal({ scheduled_at: Time.utc(2026, 11, 17, 12), recurrence_at: Time.utc(2026, 11, 17, 12) }, ahead.moves_for_zone_change(CHICAGO, NEW_YORK))
+    end
+  end
+
+  test "moves_for_zone_change moves only the slot of a session already over whose slot is today" do
+    over = chicago_study("weekly").sessions.find_by!(recurrence_at: Time.utc(2026, 11, 17, 13))
+
+    travel_to Time.utc(2026, 11, 17, 20) do
+      assert_equal({ recurrence_at: Time.utc(2026, 11, 17, 12) }, over.moves_for_zone_change(CHICAGO, NEW_YORK))
+    end
+  end
+
+  test "moves_for_zone_change moves nothing for a session whose slot is before today" do
+    over = chicago_study("weekly").sessions.find_by!(recurrence_at: Time.utc(2026, 11, 17, 13))
+
+    travel_to(Time.utc(2026, 11, 18, 20)) { assert_empty over.moves_for_zone_change(CHICAGO, NEW_YORK) }
+  end
+
+  test "moves_for_zone_change moves the slot of a session moved ahead from a slot already past, with it" do
+    moved = chicago_study("weekly").sessions.find_by!(recurrence_at: Time.utc(2026, 11, 17, 13))
+    moved.update!(scheduled_at: Time.utc(2026, 11, 20, 13), detached_at: Time.current)
+
+    travel_to Time.utc(2026, 11, 18, 20) do
+      assert_equal({ scheduled_at: Time.utc(2026, 11, 20, 12), recurrence_at: Time.utc(2026, 11, 17, 12) }, moved.moves_for_zone_change(CHICAGO, NEW_YORK))
+    end
+  end
+
+  test "movable_by_zone_change leaves out a session over before yesterday" do
+    study = chicago_study("daily")
+
+    travel_to Time.utc(2026, 11, 19, 20) do
+      movable = study.sessions.movable_by_zone_change
+      assert_not_includes movable, study.sessions.find_by!(recurrence_at: Time.utc(2026, 11, 17, 13))
+      assert_includes movable, study.sessions.find_by!(recurrence_at: Time.utc(2026, 11, 18, 13)), "over yesterday: its slot may still be today somewhere"
+      assert_includes movable, study.sessions.find_by!(recurrence_at: Time.utc(2026, 11, 20, 13))
+    end
+  end
+
+  private
+    # A 7:00 AM study in Chicago from Tuesday 17 November 2026, scheduled on the 14th.
+    def chicago_study(frequency)
+      household = households(:parents).tap { it.update!(time_zone: CHICAGO.name) }
+      travel_to(Time.utc(2026, 11, 14, 12)) { household.schedule_family_study(frequency:, starts_on: Date.new(2026, 11, 17), time_of_day: "07:00") }
+    end
 end
