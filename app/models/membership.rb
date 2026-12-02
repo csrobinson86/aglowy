@@ -39,21 +39,13 @@ class Membership < ApplicationRecord
     todays_meetings[kind]&.iso8601 == week_of
   end
 
-  # Leaving ends the person's meeting-note, goal, meeting-part and daily brief shares here for good, so rejoining never brings them back
-  # (docs/design/meeting-notes.md, "Leaving ends a share for good"), takes them off the steps not yet
-  # done in the household's goals (docs/design/goals.md, "Leaving a household"), makes the household's go bags that
-  # were for them for everyone (docs/design/go-bags.md, GoBag), and ends a child's study AI grant
-  # (docs/design/personal-study.md, Children).
+  # Leaving does what User#leave does to the person's own things here (User::Departable), under the household's lock
+  # and in the same transaction, and ends a child's study AI grant (docs/design/personal-study.md, Children).
   def deactivate
     without_losing_last_head(leaves_headship: true) do
       update(active: false).tap do |deactivated|
         if deactivated
-          user.stop_sharing_meeting_notes_with(household)
-          user.stop_sharing_goals_with(household)
-          user.stop_sharing_meeting_parts_with(household)
-          user.stop_sharing_daily_briefs_with(household)
-          user.leave_open_goal_steps_in(household)
-          user.stop_being_go_bag_owner_in(household)
+          user.leave(household)
           revoke_study_ai
         end
       end

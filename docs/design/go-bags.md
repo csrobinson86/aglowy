@@ -73,7 +73,7 @@ All reached through `Current.household`.
 - Bags are listed in the order they were made (by id, which is UUIDv7). Never sort by name in SQL, since it's encrypted.
 - At most 20 bags in a household (validated; `create_with_suggestions` takes `household.lock!` before the save). The validations only check: the write methods take the lock.
 - `GoBag.preloaded` includes items with their acquisitions and categories, so the list and a bag's page count without a query per item.
-- `Membership#deactivate` sets `for_user_id` to null on that household's bags for the person leaving, in the same transaction (`user.stop_being_go_bag_owner_in(household)`, an explicit step beside the others, not a callback). The bag then reads "For everyone".
+- `Membership#deactivate` sets `for_user_id` to null on that household's bags for the person leaving, in the same transaction (a step of `user.leave(household)`, in `User::Departable`, not a callback). The bag then reads "For everyone".
 
 ### `GoBag::Category`
 
