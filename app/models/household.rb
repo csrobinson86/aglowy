@@ -1,5 +1,5 @@
 class Household < ApplicationRecord
-  include ListeningGamePreparable, MeetingPrepPreparable, Storable
+  include ListeningGamePreparable, MeetingPrepPreparable, MeetingScheduled, Storable
 
   # The roles a head can give someone they add; headship is never handed out here.
   MEMBER_ROLES = %w[ adult child ].freeze
@@ -36,12 +36,6 @@ class Household < ApplicationRecord
     end
   end
 
-  MEETING_KINDS = %w[ midweek weekend ].freeze
-  MEETING_TIME_ATTRIBUTES = %i[ midweek_meeting_wday midweek_meeting_time weekend_meeting_wday weekend_meeting_time ].freeze
-
-  # Meeting times are wall-clock times in the household's own zone, never converted through the app's.
-  self.skip_time_zone_conversion_for_attributes = %i[ midweek_meeting_time weekend_meeting_time ]
-
   # The households where it's now that hour, on that weekday (0 is Sunday) if one is given, each in its own zone: the
   # hourly notification jobs ask for theirs (docs/design/notifications.md, Recurring jobs; Trap 2).
   scope :at_local_hour, ->(hour, wday: nil, now: Time.current) do
@@ -51,9 +45,6 @@ class Household < ApplicationRecord
 
   validates :name, presence: true
   validates :time_zone, inclusion: { in: ActiveSupport::TimeZone.all.map(&:name) }
-  validates :midweek_meeting_wday, :weekend_meeting_wday, inclusion: { in: 0..6 }, allow_nil: true
-  # The database holds them all-or-none; the form asks for all four (docs/design/meeting-helper.md, Pages).
-  validates(*MEETING_TIME_ATTRIBUTES, presence: true, on: :meeting_times)
 
   def self.create_with_head(household:, head:)
     transaction do
@@ -99,68 +90,6 @@ class Household < ApplicationRecord
 
   def change_time_zone(zone)
     update_settings(time_zone: zone)
-  end
-
-  def change_meeting_times(midweek_wday:, midweek_time:, weekend_wday:, weekend_time:)
-    assign_attributes(midweek_meeting_wday: midweek_wday, midweek_meeting_time: midweek_time,
-                      weekend_meeting_wday: weekend_wday, weekend_meeting_time: weekend_time)
-    save(context: :meeting_times)
-  end
-
-  def meeting_times_set?
-    MEETING_TIME_ATTRIBUTES.all? { self[it].present? }
-  end
-
-  # Each kind's occurrence in the previous, this and next week where the household lives: the previous week catches a
-  # late Sunday meeting still running after midnight (docs/design/meeting-helper.md, Meeting times).
-  def current_or_next_meeting(now = Time.current)
-    return unless meeting_times_set?
-
-    monday = now.in_time_zone(time_zone).to_date.beginning_of_week(:monday)
-    [ monday.prev_week, monday, monday.next_week ].product(MEETING_KINDS)
-      .map { |week, kind| meeting_in(week, kind) }
-      .select { it.current_until > now }
-      .min_by(&:starts_at)
-  end
-
-  # Every meeting on the dates in the range, a week at a time from its Monday, built like current_or_next_meeting
-  # (docs/design/calendar.md, How a calendar is put together).
-  def meetings_between(range)
-    return [] unless meeting_times_set?
-
-    range.first.beginning_of_week(:monday).step(range.last, 7).to_a.product(MEETING_KINDS)
-      .map { |week, kind| meeting_in(week, kind) }
-      .select { range.cover?(it.starts_at.to_date) }
-      .sort_by(&:starts_at)
-  end
-
-  # The day of the next midweek meeting, today or after where the household lives, or nil before meeting times are set.
-  # A new meeting part's date starts here (docs/design/meeting-parts.md, Add or edit a part).
-  def next_midweek_meeting_on
-    return unless meeting_times_set?
-
-    today.then { it + (midweek_meeting_wday - it.wday) % 7 }
-  end
-
-  # The midweek meeting in this week, Monday to Sunday where the household lives, whichever kind comes first and whether
-  # or not it's over, or nil before meeting times are set. It's the week a listening game is for
-  # (docs/design/listening-game.md).
-  def this_weeks_midweek_meeting(now = Time.current)
-    meeting_in(now.in_time_zone(time_zone).to_date.beginning_of_week(:monday), "midweek") if meeting_times_set?
-  end
-
-  # This week's two meetings, Monday to Sunday where the household lives, the next first and those that have passed
-  # after it, or none before meeting times are set (docs/design/meeting-prep.md, On her tablet).
-  def this_weeks_meetings(now = Time.current)
-    return [] unless meeting_times_set?
-
-    monday = now.in_time_zone(time_zone).to_date.beginning_of_week(:monday)
-    MEETING_KINDS.map { meeting_in(monday, it) }.sort_by { [ it.passed?(now) ? 1 : 0, it.starts_at ] }
-  end
-
-  # True for the whole of the meeting's day, including after it ends.
-  def meeting_day?(now = Time.current)
-    current_or_next_meeting(now)&.starts_at&.to_date == now.in_time_zone(time_zone).to_date
   end
 
   # create_or_find_by! on the unique index: a second person turning it on finds the first one's row, and keeps who did.
@@ -236,35 +165,18 @@ class Household < ApplicationRecord
 
   private
     # Each session ahead is rebuilt from its local date and time in the old zone, never shifted by an offset, so a
-    # session on the other side of a DST change keeps its time too. recurrence_at moves with it, and so does the slot of
-    # any session the generator could build again, which starts from today: then every slot it builds in the new zone
-    # is taken (gotcha 21). Past sessions keep their time, even when their slot follows the zone.
-    # A slot is rebuilt from its date and the study's time, not its stored time: a study at 2:30 AM has its spring-forward
-    # slot at 3:30, which in a zone without that gap the generator builds at 2:30.
+    # session on the other side of a DST change keeps its time too (FamilyStudy::Session#moves_for_zone_change).
     def keep_sessions_at_local_time(from:)
       old_zone, new_zone, now = ActiveSupport::TimeZone[from], ActiveSupport::TimeZone[time_zone], Time.current
-      same_local_time = ->(time) { time.in_time_zone(old_zone).then { new_zone.local(it.year, it.month, it.day, it.hour, it.min) } }
-      # Zones run at most 14 hours ahead of UTC, so a slot dated today anywhere starts after yesterday began.
-      sessions = family_study_sessions.where(scheduled_at: now..).or(family_study_sessions.where(recurrence_at: Date.yesterday.beginning_of_day..))
+      moves = family_study_sessions.movable_by_zone_change(now).includes(:family_study)
+        .map { [ it, it.moves_for_zone_change(old_zone, new_zone, now:) ] }.reject { |_, moved| moved.empty? }
 
-      moves = sessions.includes(:family_study).filter_map do |session|
-        moved, slot_date = {}, session.recurrence_at.in_time_zone(old_zone).to_date
-        moved[:scheduled_at] = same_local_time.(session.scheduled_at) if session.scheduled_at >= now
-        moved[:recurrence_at] = session.family_study.session_time_on(slot_date, zone: new_zone) if moved.any? || slot_date >= Date.current
-        [ session, moved ] if moved.any?
-      end
-
-      # Between zones a day apart, a daily study's slot moves onto the next one's, so that one has to move first:
-      # the latest first when slots move later, the earliest first when they move earlier.
-      moves.sort_by { |session, moved| moved[:recurrence_at] > session.recurrence_at ? -session.recurrence_at.to_f : session.recurrence_at.to_f }
-        .each { |session, moved| session.update_columns(moved.merge(updated_at: now)) }
+      in_moving_order(moves).each { |session, moved| session.update_columns(moved.merge(updated_at: now)) }
     end
 
-    # Built from the local date and time with zone.local, so a week when daylight saving time changes keeps the
-    # wall-clock time (Trap 5). wday puts Sunday at 0; the offset from Monday is (wday - 1) % 7.
-    def meeting_in(monday, kind)
-      wday, time = self[:"#{kind}_meeting_wday"], self[:"#{kind}_meeting_time"]
-      date = monday + (wday - 1) % 7
-      Household::Meeting.new(kind:, starts_at: ActiveSupport::TimeZone[time_zone].local(date.year, date.month, date.day, time.hour, time.min))
+    # Between zones a day apart, a daily study's slot moves onto the next one's, so that one has to move first:
+    # the latest first when slots move later, the earliest first when they move earlier.
+    def in_moving_order(moves)
+      moves.sort_by { |session, moved| moved[:recurrence_at] > session.recurrence_at ? -session.recurrence_at.to_f : session.recurrence_at.to_f }
     end
 end

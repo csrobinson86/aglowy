@@ -69,6 +69,8 @@ This builds on these docs:
 
 These are settings, not state, so plain columns are right here; State as Records doesn't apply. `household.meeting_times_set?` is true when they're set.
 
+The columns' validations and the methods built on them live in `Household::MeetingScheduled`. `household.meeting_in(week_of, kind)` is public, for the concerns that build a week's meeting (Get ready, the listening game).
+
 ### `Household::Meeting`
 
 A PORO (`Data.define(:kind, :starts_at)`) in `app/models/household/meeting.rb`, with:
