@@ -163,7 +163,7 @@ The switch is a record, not a boolean (CLAUDE.md, State as Records): it exists w
 - A drawing is personal content: it doesn't count toward the household's storage quota.
 - Images aren't encrypted by the app, because they aren't text. They live in the private bucket and are only served through an authorizing controller, like family study files (family-studies.md, Files; gotcha 22).
 
-Methods on `MeetingNote`:
+Methods on `MeetingNote`, in `MeetingNote::Helpable`:
 - `helper_steps` returns `HelperSteps.for(kind)`.
 - `mark(step)` and `unmark(step)` add or remove a mark.
 - `helper_used?` is true when the note has any marks or drawings.
