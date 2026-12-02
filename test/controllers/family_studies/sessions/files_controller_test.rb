@@ -55,13 +55,18 @@ class FamilyStudies::Sessions::FilesControllerTest < ActionDispatch::Integration
     assert_equal "Your household has used its 2 GB of file storage. Remove some files to add more.", flash[:alert]
   end
 
+  # The warning reads the total twice; the request's query cache answers the second (docs/design/family-studies.md, Files).
+  STORAGE_SUM = /SUM\("active_storage_blobs"\."byte_size"\)/
+
   test "an adult sees the storage warning from 80% on the session page and the schedule form" do
     sign_in identities(:spouse)
     use_home_storage((households(:home).storage_quota * 0.85).ceil)
 
-    get session_path
+    assert_queries_match(STORAGE_SUM, count: 1) { get session_path }
     assert_select ".Banner--warning", text: "Your household has used 85% of its 2 GB of file storage."
-    get new_household_family_study_path(household_id: households(:home))
+    # Each request starts with an empty cache; in a test one cache spans both.
+    ActiveRecord::Base.lease_connection.clear_query_cache
+    assert_queries_match(STORAGE_SUM, count: 1) { get new_household_family_study_path(household_id: households(:home)) }
     assert_select ".Banner--warning", text: "Your household has used 85% of its 2 GB of file storage."
   end
 
