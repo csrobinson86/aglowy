@@ -130,7 +130,7 @@ The Schedule a study frame shows Date, Starts and Ends with friendly values. Bui
 - **Active Storage**, Disk service in development and test. Cloudflare R2 in production is set up in the deploy epic.
 - **The drop zone is hand-built** (decided 14 Nov). Primer has no file input, so this is the one exception to "every form is a Primer form class". It's a real `<input type="file" multiple>` with a visible label, Active Storage direct upload, a Stimulus controller for drag-and-drop and progress, and BEM Sass built from Primer primitives (`components/_file_drop.scss`). Everything else on the form stays Primer.
 - **Size and type are checked twice:** when the direct-upload blob is created (a `DirectUploadsController` subclass rejects anything over 25 MB or outside the allowlist, gotcha 24), and again in the model.
-- **Household quota:** the sum of the household's resource blob sizes. At 80% heads and adults see a warning Banner on the session page and the form; at 100% uploads are refused with a clear message. Links don't count. Nothing is ever deleted automatically.
+- **Household quota:** the sum of the household's resource blob sizes. At 80% heads and adults see a warning Banner on the session page and the form; at 100% uploads are refused with a clear message. Links don't count. Nothing is ever deleted automatically. The warning reads the total twice in a render, and Rails' per-request query cache answers the second read, so the database is asked once.
 - **Serving:** only through `Resources::FilesController`, which authorizes before redirecting. Set `config.active_storage.service_urls_expire_in` to 5 minutes.
 
 ## Notes
