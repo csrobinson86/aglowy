@@ -320,6 +320,17 @@ class UserTest < ActiveSupport::TestCase
     end
   end
 
+  # Their bookmarks go before their studies (User::Bookmarking), so destroying a study has none left to nullify.
+  test "deleting a person with a bookmark saved from their own study deletes the study and the bookmark" do
+    user = User.create!(name: "Ann")
+    study = user.personal_studies.create!(title: "Why we suffer")
+    user.bookmarks.create!(url: ARTICLE["url"], source: study)
+
+    assert_difference -> { Bookmark.count } => -1, -> { PersonalStudy.count } => -1 do
+      user.destroy!
+    end
+  end
+
   test "households_seeing_times: only the active households they share with" do
     memberships(:head_in_parents).share_times
 
