@@ -93,7 +93,7 @@ Sizes are the helper's: the `h1` at 42px (36px on the reading card, to leave roo
 
 ## The Settings check box
 
-- `Settings::MeetingHelperForm` gains a second check box, "Get ready cards", with the caption "Each week, AI writes a few simple cards about both meetings, from this week's program on jw.org: what each part is about, something about Jehovah, and one thing to do. Children see them as soon as they're ready. You can read and change them." and the link "This week's cards" while it's on. The one Save goes to `Settings::MeetingHelpersController#update`, which calls the model methods for each box.
+- `Settings::MeetingHelperForm` gains a second check box, "Get ready cards", with the caption "Each week, AI writes a few simple cards about both meetings, from this week's program on jw.org: what each part is about, something about Jehovah, and one thing to do. Children see them as soon as they're ready. You can read and change them." and the link "This week's cards" while it's on. The one Save goes to `Settings::MeetingHelpersController#update`, which calls `household.switch_meeting_helper(enabled:, meeting_prep:, by:)` (`Household::MeetingHelperSwitchable`). With no Get ready box on the page, `meeting_prep` is nil and Get ready stays as it is.
 - The check box shows only while the helper is on. Unticking the helper turns both off.
 - When it's on, a muted line under it says "Turned on by <name> on <date>", like the helper's.
 - Turning it on prepares this week straight away (`prepare_meeting_prep_later`, enqueued after the switch's commit).
