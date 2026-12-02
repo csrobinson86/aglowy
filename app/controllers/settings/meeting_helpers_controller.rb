@@ -3,28 +3,25 @@
 class Settings::MeetingHelpersController < ApplicationController
   include HouseholdScoped
 
+  # What each outcome of household.switch_meeting_helper tells the person.
+  NOTICES = {
+    helper_off: "Meeting helper turned off.",
+    helper_and_prep_on: "Meeting helper and Get ready cards turned on.",
+    prep_off: "Get ready cards turned off.",
+    helper_on: "Meeting helper turned on."
+  }.freeze
+
   def update
     authorize Current.household, :manage_meetings?
 
-    redirect_to household_settings_children_path, notice: save_switches
+    outcome = Current.household.switch_meeting_helper(enabled: ticked?(:enabled), meeting_prep: meeting_prep_box, by: Current.user)
+    redirect_to household_settings_children_path, notice: NOTICES.fetch(outcome)
   end
 
   private
-    # Saves both boxes and returns the notice. Unticking the helper turns both off. Get ready's box shows only while
-    # the helper is on, so a save from a page without it (the one that turns the helper on) leaves Get ready as it is.
-    def save_switches
-      household = Current.household
-      return household.disable_meeting_helper.then { "Meeting helper turned off." } unless ticked?(:enabled)
-
-      household.enable_meeting_helper(by: Current.user)
-      if ticked?(:meeting_prep) && household.enable_meeting_prep(by: Current.user)
-        "Meeting helper and Get ready cards turned on."
-      elsif switches[:meeting_prep] == "0" && household.meeting_prep?
-        household.disable_meeting_prep
-        "Get ready cards turned off."
-      else
-        "Meeting helper turned on."
-      end
+    # Get ready's box shows only while the helper is on, so the page that turns the helper on has none: nil then.
+    def meeting_prep_box
+      { "1" => true, "0" => false }[switches[:meeting_prep]]
     end
 
     # A check box sends "1", and its hidden field "0" when it's unticked.

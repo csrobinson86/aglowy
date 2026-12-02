@@ -136,6 +136,7 @@ The switch is a record, not a boolean (CLAUDE.md, State as Records): it exists w
 - `household.enable_meeting_helper(by:)` uses `create_or_find_by!`, so two adults turning it on at once can't make two rows or raise.
 - `household.disable_meeting_helper` deletes it.
 - `household.meeting_helper?` reads it.
+- The switches, this one and Get ready's, are `Household::MeetingHelperSwitchable`.
 
 ### `MeetingNote::Mark`
 
