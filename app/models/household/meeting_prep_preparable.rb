@@ -4,6 +4,7 @@
 # as text (Trap 1), and only the title and link of each page the AI used are kept.
 module Household::MeetingPrepPreparable
   extend ActiveSupport::Concern
+  include Household::Preparable
 
   included do
     # Their cards and sources go with them (on_delete: :cascade).
@@ -55,7 +56,7 @@ module Household::MeetingPrepPreparable
 
   # Someone can make the cards: the parent's page says so when nobody can (docs/design/meeting-prep.md, The weekly AI job).
   def meeting_prep_owner?
-    meeting_prep_owner.present?
+    ai_owner(meeting_prep&.enabled_by_id).present?
   end
 
   # The children who see the cards as soon as they're made: those of this household who sign in, by name (frame
@@ -79,45 +80,29 @@ module Household::MeetingPrepPreparable
     # and the chat, made here so the next run's count sees it. The chat is the owner's, in this household.
     def claim_meeting_prep(week_of)
       steps = missing_prep_steps(week_of).presence or return
-      owner = meeting_prep_owner or return :not_allowed
+      owner = ai_owner(meeting_prep&.enabled_by_id) or return :not_allowed
       purpose = Ai::Purpose.find("meeting_prep")
-      return if chats.where(purpose: purpose.name, created_at: today.in_time_zone(time_zone)..).count >= purpose.daily_limit
+      return unless ai_requests_left_today?(purpose)
 
-      claim = prep_week_preparations.find_or_initialize_by(week_of:).take or return
-      [ claim, chats.create!(user: owner, purpose: purpose.name), steps ]
+      claim_week(prep_week_preparations, week_of, owner:, purpose:)&.push(steps)
     end
 
     # Filled in, and the claim let go, under the lock and only while the claim is still this run's: a run whose claim was
     # taken over saves nothing and leaves the newer claim. A failed request or a reply with no new card lets it go too,
-    # so the next daily run tries again. A failed request's chat goes, so it doesn't count towards the daily limit
-    # (docs/design/ai.md, safety measure 9); a reply with nothing usable does.
+    # so the next daily run tries again. A failed request's chat goes (releasing_claim_on_failure); a reply with nothing
+    # usable counts towards the daily limit.
     def ask_for_meeting_prep(claim, chat, steps)
-      cards, pages = meeting_prep_from_ai(chat, week_of: claim.week_of, steps:)
-      with_lock { prep_weeks.find_or_initialize_by(week_of: claim.week_of).fill_in(cards, pages:, chat:) if claim.release }
-    rescue StandardError
-      with_lock do
-        claim.release
-        chat.destroy!
+      releasing_claim_on_failure(claim, chat) do
+        cards, pages = meeting_prep_from_ai(chat, week_of: claim.week_of, steps:)
+        with_lock { prep_weeks.find_or_initialize_by(week_of: claim.week_of).fill_in(cards, pages:, chat:) if claim.release }
       end
-      raise
     end
 
     # [cards, pages]: the cards for the asked-for parts that pass the checks before saving, and the pages that pass
     # Ai::SourceLink.
     def meeting_prep_from_ai(chat, week_of:, steps:)
-      purpose = Ai::Purpose.find(chat.purpose)
-      reply = chat.ask_within_purpose(purpose.sent_text(week_of, steps))
-      return [ [], [] ] if reply.off_topic?
-
-      copy_check = Ai::CopyCheck.new(citations: reply.sources, overlap_words: purpose.copy_overlap_words, quote_max_words: purpose.quote_max_words)
-      [ PrepWeek.cards_from_reply(reply.parsed, steps:, copy_check:),
-        Ai::SourceLink.keep(reply.sources, search_results: reply.search_results, allowed_hosts: purpose.allowed_hosts) ]
-    end
-
-    # The first active head or adult who has accepted the AI terms: the person who turned Get ready on, then the heads,
-    # then the adults, oldest membership first. Never a child, or someone who has left.
-    def meeting_prep_owner
-      owners = memberships.active.where(role: %w[ head adult ]).by_role.includes(:user).map(&:user).select(&:accepted_ai_terms?)
-      owners.find { it.id == meeting_prep&.enabled_by_id } || owners.first
+      reply = ai_reply(chat, week_of, steps) or return [ [], [] ]
+      fields, copy_check, pages = reply
+      [ PrepWeek.cards_from_reply(fields, steps:, copy_check:), pages ]
     end
 end
