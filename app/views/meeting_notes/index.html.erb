@@ -6,14 +6,16 @@
   <% end %>
 
   <%= render Primer::Beta::BorderBox.new do |box| %>
-    <% if @earlier.records.any? && @weeks %>
+    <%# Only the unfiltered list has This week. Its @earlier is a MeetingNote::WeekPage, a week at a time, which has
+        weeks, not records; the filtered list's is a Page. %>
+    <% if @this_week && @earlier.any? %>
       <%# A row per week, the newest on the page open (docs/design/notes.md, Earlier, a week at a time). %>
-      <% @weeks.each_with_index do |(week_of, notes), index| %>
+      <% @earlier.weeks.each_with_index do |(week_of, notes), index| %>
         <% box.with_row(p: 0) do %>
           <%= render MeetingNoteWeekComponent.new(week_of:, notes:, open: index.zero?) %>
         <% end %>
       <% end %>
-    <% elsif @earlier.records.any? %>
+    <% elsif !@this_week && @earlier.records.any? %>
       <% @earlier.records.each do |note| %>
         <% box.with_row(display: :flex, align_items: :center) do %>
           <%= meeting_note_dot(MeetingNotesHelper::MEETING_NOTE_DOTS.fetch(note.kind)) %>
@@ -53,10 +55,10 @@
   <% if @earlier.previous? || @earlier.next? %>
     <div class="d-flex flex-justify-between mt-3">
       <% if @earlier.previous? %>
-        <%= render(Primer::Beta::Button.new(tag: :a, href: household_meeting_notes_path(page: @earlier.number - 1, tag: @tag_name, kind: @kind))) { @weeks ? "Newer weeks" : "Newer notes" } %>
+        <%= render(Primer::Beta::Button.new(tag: :a, href: household_meeting_notes_path(page: @earlier.number - 1, tag: @tag_name, kind: @kind))) { @this_week ? "Newer weeks" : "Newer notes" } %>
       <% end %>
       <% if @earlier.next? %>
-        <%= render(Primer::Beta::Button.new(tag: :a, href: household_meeting_notes_path(page: @earlier.number + 1, tag: @tag_name, kind: @kind), ml: :auto)) { @weeks ? "Older weeks" : "Older notes" } %>
+        <%= render(Primer::Beta::Button.new(tag: :a, href: household_meeting_notes_path(page: @earlier.number + 1, tag: @tag_name, kind: @kind), ml: :auto)) { @this_week ? "Older weeks" : "Older notes" } %>
       <% end %>
     </div>
   <% end %>
