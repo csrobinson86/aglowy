@@ -9,6 +9,8 @@ class Bookmark < ApplicationRecord
   LIMIT = 2_000
   TITLE_MAX = 120
   COMMENT_MAX = 280
+  # The Bookmarks tab's ?kind= (docs/design/bookmarks.md, Pages and routes), and the scope each narrows to.
+  KINDS = { "page" => :pages, "scripture" => :scriptures }.freeze
 
   belongs_to :user
   # The study or note it was saved from, while that still exists: deleting one nullifies this (dependent: :nullify).
@@ -45,6 +47,8 @@ class Bookmark < ApplicationRecord
   scope :preloaded, -> { includes(:source, :collection, :tags) }
   scope :pages, -> { where.not(url: nil) }
   scope :scriptures, -> { where.not(scripture: nil) }
+  # Nil, a collection the person can't use here, narrows to nothing.
+  scope :in_collection, ->(collection) { collection ? where(collection:) : none }
   scope :recent_first, -> { order(created_at: :desc, id: :desc) }
 
   # Called on a person's bookmarks: user.bookmarks.matching("comfort"). Collection names, tag names and a scripture's
@@ -54,6 +58,13 @@ class Bookmark < ApplicationRecord
     text = text.to_s.squish
     in_ruby = select(:id, :title, :comment).filter { it.mentions?(text) }.map(&:id)
     where(id: matching_in_sql(text).ids | in_ruby)
+  end
+
+  # Called on a person's bookmarks with the Bookmarks tab's ?kind= and ?q=: a kind in KINDS narrows to pages or
+  # scriptures, any other is ignored, and a query searches what's left. A class method, as matching loads them.
+  def self.filtered(kind:, query:)
+    bookmarks = KINDS.key?(kind) ? public_send(KINDS[kind]) : all
+    query ? bookmarks.matching(query) : bookmarks
   end
 
   # "#Comfort" finds the comfort tag, as Tag.normalize makes it; "Ps" finds Psalms. % and _ are plain characters.

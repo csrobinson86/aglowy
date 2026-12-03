@@ -420,6 +420,20 @@ class BookmarksControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[aria-label='Remove filter #comfort']"
   end
 
+  test "index: filters by tag and q together" do
+    bookmark = bookmarks(:head_suffering_article)
+    psalm = users(:head).bookmarks.create!(scripture: "19:23:4", comment: "Read when someone is grieving")
+    john = users(:head).bookmarks.create!(scripture: "43:17:3", comment: "Read when grieving")
+    [ bookmark, psalm ].each { it.tag_with("comfort", by: users(:head)) }
+    sign_in identities(:head)
+
+    get household_bookmarks_path(household_id: @home, tag: "comfort", q: "grieving")
+
+    assert_select "main .Box-row", count: 1
+    assert_select "##{dom_id(psalm)}"
+    assert_select "##{dom_id(john)}", count: 0
+  end
+
   test "index: filters by q, through the decrypted comment" do
     bookmark = bookmarks(:head_suffering_article)
     psalm = users(:head).bookmarks.create!(scripture: "19:23:4", comment: "Read when someone is grieving")

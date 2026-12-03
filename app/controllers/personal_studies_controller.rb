@@ -4,6 +4,7 @@
 class PersonalStudiesController < ApplicationController
   include HouseholdScoped
   include TagFiltered
+  include CollectionFiltered
 
   before_action :set_personal_study, only: %i[ show update destroy ]
 
@@ -13,10 +14,7 @@ class PersonalStudiesController < ApplicationController
     authorize PersonalStudy
     @collections = Current.user.collections.for_studies.with_personal_studies_count.positioned
     @tags = Current.user.tags.with_taggings_count.order(:name)
-    @query = params[:q].to_s.squish.presence
-    @collection_id = params[:collection].presence
-    @collection = @collections.find { it.id == @collection_id } if @collection_id
-    @personal_studies = tagged(filtered(Current.user.personal_studies)).preloaded.recent_first
+    @personal_studies = tagged(searched(in_collection(Current.user.personal_studies, @collections))).preloaded.recent_first
     @total_count = Current.user.personal_studies.count
   end
 
@@ -73,18 +71,7 @@ class PersonalStudiesController < ApplicationController
     flash[:alert] = question.errors.full_messages.to_sentence unless question.persisted?
   end
 
-  def filtered(studies)
-    studies = @collection ? studies.where(collection: @collection) : studies.none if @collection_id
-    @query ? studies.matching(@query) : studies
-  end
-
-  # A blank collection_id takes the study out of any collection.
   def study_attributes(*permitted)
-    attributes = params.expect(personal_study: permitted).to_h
-    if attributes.key?(:collection_id)
-      collection_id = attributes.delete(:collection_id)
-      attributes[:collection] = collection_id.presence && Current.user.collections.find(collection_id)
-    end
-    attributes
+    collection_from(params.expect(personal_study: permitted).to_h)
   end
 end

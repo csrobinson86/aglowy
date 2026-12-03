@@ -45,6 +45,7 @@ The AI needs the person's own acceptance of the AI terms (`Ai::Acceptance`, `doc
 - `has_many :questions, -> { order(:created_at) }`
 - `scope :recent_first` (by `last_asked_at`, then `updated_at`)
 - `scope :matching(text)` matches the title, the collection's name or a tag name. The note and the conversation are encrypted, so search can't look inside them. The search box says "Search titles, collections and tags"
+- `scope :in_collection(collection)`: that collection's, none for nil. The lists filter with `CollectionFiltered`
 
 ### `Collection` (shared with Notes)
 
