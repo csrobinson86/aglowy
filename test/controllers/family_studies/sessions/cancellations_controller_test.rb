@@ -55,6 +55,15 @@ class FamilyStudies::Sessions::CancellationsControllerTest < ActionDispatch::Int
     assert_not_predicate outsiders_session.reload, :canceled?
   end
 
+  test "a session paired with another of this household's studies is 404" do
+    sign_in identities(:head)
+
+    post household_family_study_session_cancellation_path(household_id: households(:home), family_study_id: family_studies(:weekly), session_id: family_study_sessions(:one_off_first))
+
+    assert_response :not_found
+    assert_not_predicate family_study_sessions(:one_off_first).reload, :canceled?
+  end
+
   private
     def cancellation_path(study_session)
       household_family_study_session_cancellation_path(household_id: households(:home), family_study_id: study_session.family_study, session_id: study_session)
