@@ -3,6 +3,7 @@
 # link of each page the AI used are kept.
 module Household::ListeningGamePreparable
   extend ActiveSupport::Concern
+  include Household::Preparable
 
   included do
     # Their rounds, cards and sources go with them (on_delete: :cascade).
@@ -40,7 +41,7 @@ module Household::ListeningGamePreparable
 
   # Whether a head or adult here has accepted the AI terms, so the job can ask for cards (What it asks).
   def listening_game_owner?
-    listening_game_owner.present?
+    ai_owner(meeting_helper&.enabled_by_id).present?
   end
 
   # The rounds of a week's game for one helper step, in order, with their cards: none while the week has no game or
@@ -53,10 +54,8 @@ module Household::ListeningGamePreparable
     # The Monday of this week's midweek meeting where the household lives (Trap 7), or nil once it has ended or before
     # meeting times are set.
     def listening_game_week(now)
-      return unless meeting_times_set?
-
-      meeting = meeting_in(now.in_time_zone(time_zone).to_date.beginning_of_week(:monday), "midweek")
-      meeting.week_of if meeting.ends_at > now
+      meeting = this_weeks_midweek_meeting(now)
+      meeting.week_of if meeting && meeting.ends_at > now
     end
 
     # Under the household's lock: no game yet, an owner who has accepted the AI terms, fewer than the purpose's daily
@@ -64,44 +63,28 @@ module Household::ListeningGamePreparable
     # made here so the next run's count sees it. The chat is the owner's, in this household.
     def claim_listening_game(week_of)
       return if listening_games.exists?(week_of:)
-      owner = listening_game_owner or return :not_allowed
+      owner = ai_owner(meeting_helper&.enabled_by_id) or return :not_allowed
       purpose = Ai::Purpose.find("listening_game")
-      return if chats.where(purpose: purpose.name, created_at: today.in_time_zone(time_zone)..).count >= purpose.daily_limit
+      return unless ai_requests_left_today?(purpose)
 
-      claim = listening_game_preparations.find_or_initialize_by(week_of:).take or return
-      [ claim, chats.create!(user: owner, purpose: purpose.name) ]
+      claim_week(listening_game_preparations, week_of, owner:, purpose:)
     end
 
     # Saved, and the claim let go, under the lock and only while the claim is still this run's: a run whose claim was
     # taken over saves nothing and leaves the newer claim. A failed request or a reply with nothing usable lets it go
-    # too, so the next daily run tries again. A failed request's chat goes, even when its claim was taken over, so it
-    # doesn't count towards the daily limit (docs/design/ai.md, safety measure 9); a reply with nothing usable does.
+    # too, so the next daily run tries again. A failed request's chat goes (releasing_claim_on_failure); a reply with
+    # nothing usable counts towards the daily limit.
     def ask_for_listening_game(claim, chat)
-      game = listening_game_from_ai(chat, week_of: claim.week_of)
-      with_lock { game&.save! if claim.release }
-      game if game&.persisted?
-    rescue StandardError
-      with_lock do
-        claim.release
-        chat.destroy!
+      releasing_claim_on_failure(claim, chat) do
+        game = listening_game_from_ai(chat, week_of: claim.week_of)
+        with_lock { game&.save! if claim.release }
+        game if game&.persisted?
       end
-      raise
     end
 
     def listening_game_from_ai(chat, week_of:)
-      purpose = Ai::Purpose.find(chat.purpose)
-      reply = chat.ask_within_purpose(purpose.sent_text(week_of))
-      return if reply.off_topic?
-
-      copy_check = Ai::CopyCheck.new(citations: reply.sources, overlap_words: purpose.copy_overlap_words, quote_max_words: purpose.quote_max_words)
-      sources = Ai::SourceLink.keep(reply.sources, search_results: reply.search_results, allowed_hosts: purpose.allowed_hosts)
-      ListeningGame.build_from_reply(reply.parsed, sources:, copy_check:, household: self, week_of:, chat:)
-    end
-
-    # The first active head or adult who has accepted the AI terms: the person who turned the helper on, then the heads,
-    # then the adults, oldest membership first. Never a child, or someone who has left.
-    def listening_game_owner
-      owners = memberships.active.where(role: %w[ head adult ]).by_role.includes(:user).map(&:user).select(&:accepted_ai_terms?)
-      owners.find { it.id == meeting_helper&.enabled_by_id } || owners.first
+      reply = ai_reply(chat, week_of) or return
+      fields, copy_check, sources = reply
+      ListeningGame.build_from_reply(fields, sources:, copy_check:, household: self, week_of:, chat:)
     end
 end
