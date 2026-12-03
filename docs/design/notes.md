@@ -60,7 +60,7 @@ The earlier notes are grouped by meeting week (`week_of`), newest first, so the 
   - a "Shared" Label at the end when any note in the week is shared (my list only)
 - **Opening a week** shows its notes as today's rows: dot, meeting, summary, tags (`tags_for(Current.user)`) and "Shared". Life and Ministry rows drop the week, since the summary has it. Weekend rows keep their day. Below `md`, each note is two lines, as on the phone list today.
 - **The newest week on the page starts open**, so last week's notes are one glance away. The rest start closed. Nothing is remembered between visits.
-- **Pages count weeks, not notes:** 12 weeks a page, with "Newer weeks" and "Older weeks" (`Page` over the distinct `week_of` values, newest first; then the notes for those weeks in one query).
+- **Pages count weeks, not notes:** 12 weeks a page, with "Newer weeks" and "Older weeks" (`Page` over the distinct `week_of` values, newest first; then the notes for those weeks in one query). The paging lives in `MeetingNote::WeekPage`.
 - **With a meeting or tag filter set, the list stays flat**, as before, with "Newer notes" and "Older notes". A filtered list holds about one note a week, so a row per week would only add a click.
 - **The shared list** groups the same way. Its rows keep the author ("Sam Rivera"), and a week can hold several people's notes for one meeting. It isn't paginated today, and grouping doesn't change that.
 - The Blankslates don't change.
