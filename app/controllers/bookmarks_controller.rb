@@ -5,24 +5,22 @@
 class BookmarksController < ApplicationController
   include HouseholdScoped
   include TagFiltered
+  include CollectionFiltered
 
   PAGE_SIZE = 50
-  KINDS = { "page" => :pages, "scripture" => :scriptures }.freeze
 
   # ?kind=page or ?kind=scripture narrows the list (Show); any other kind is ignored. ?collection= and ?tag= narrow it
   # too: a collection that isn't one of the person's for Notes, like an unknown tag, narrows it to nothing. ?q= searches
   # titles, comments, collection names and tag names (Bookmark.matching).
   def index
     authorize Bookmark
-    @kind = params[:kind].presence_in(KINDS.keys)
-    @query = params[:q].to_s.squish.presence
-    @collection_id = params[:collection].presence
+    @kind = params[:kind].presence_in(Bookmark::KINDS.keys)
     @collections = Current.user.collections.for_notes.with_bookmarks_count.positioned
-    @collection = @collections.find { it.id == @collection_id } if @collection_id
     @tags = Current.user.tags.carried_by("Bookmark").order(:name)
     @filters = { kind: @kind, collection: @collection_id, tag: @tag_name, q: @query }.compact
     @total_count = Current.user.bookmarks.count
-    @page = Page.new(tagged(filtered(Current.user.bookmarks)).preloaded.recent_first, number: params[:page], size: PAGE_SIZE)
+    bookmarks = tagged(in_collection(Current.user.bookmarks, @collections)).filtered(kind: @kind, query: @query)
+    @page = Page.new(bookmarks.preloaded.recent_first, number: params[:page], size: PAGE_SIZE)
     # Removing the last bookmark on a later page refreshes a page that's now empty: show the last one with bookmarks.
     return redirect_to household_bookmarks_path(**@filters, page: (@page.last_number if @page.last_number > 1)) if @page.past_the_end?
 
@@ -69,21 +67,9 @@ class BookmarksController < ApplicationController
 
   private
 
-  def filtered(bookmarks)
-    bookmarks = bookmarks.public_send(KINDS[@kind]) if @kind
-    bookmarks = @collection ? bookmarks.where(collection: @collection) : bookmarks.none if @collection_id
-    @query ? bookmarks.matching(@query) : bookmarks
-  end
-
-  # Never the URL or the scripture, and a scripture has no title to rename. The collection is looked up through
-  # Current.user.collections, so another person's is a 404; a blank one takes the bookmark out of any collection.
+  # Never the URL or the scripture, and a scripture has no title to rename.
   def bookmark_attributes
-    attributes = params.expect(bookmark: @bookmark.url ? %i[ title comment collection_id ] : %i[ comment collection_id ]).to_h
-    if attributes.key?(:collection_id)
-      collection_id = attributes.delete(:collection_id)
-      attributes[:collection] = collection_id.presence && Current.user.collections.find(collection_id)
-    end
-    attributes
+    collection_from(params.expect(bookmark: @bookmark.url ? %i[ title comment collection_id ] : %i[ comment collection_id ]).to_h)
   end
 
   # The study or note the button is on, through Current.user, so another person's is never found.

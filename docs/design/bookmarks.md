@@ -42,8 +42,9 @@ Bookmarks are private, like everything in Mine (`docs/design/app-shell.md`).
 - `belongs_to :source, polymorphic: true, optional: true`. `PersonalStudy` and `PersonalNote` each get `has_many :bookmarks, as: :source, dependent: :nullify`, so deleting the study or note keeps its bookmarks.
 - At most 2,000 bookmarks per person (validation, like the 200-tag limit).
 - `encrypts :title, :comment` (non-deterministic, like `Goal`): a renamed title and a comment are personal text (`docs/product/vision.md`, Private by default).
-- Scopes: `pages`, `scriptures`, `recent_first`.
+- Scopes: `pages`, `scriptures`, `recent_first`, and `in_collection(collection)` (none for nil). `Bookmark::KINDS` maps `?kind=page|scripture` to `pages` or `scriptures`.
 - `user.bookmarks.matching(text)`: collection name, tag name and the scripture's book run in SQL (when `Bible::Book.match(text)` finds books, `scripture LIKE '<book number>:%'` for each). Titles and comments are encrypted, so they're matched in Ruby on the decrypted values. A person has at most 2,000 bookmarks, so `matching` loads them (`preloaded`), keeps those that match either way, and the page paginates that list. Never search `title` or `comment` in SQL.
+- `user.bookmarks.filtered(kind:, query:)`: the Bookmarks tab's `?kind=` and `?q=`.
 - `kind`: `:page` or `:scripture`.
 
 ### `User` (`User::Bookmarking`)

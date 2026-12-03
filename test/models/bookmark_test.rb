@@ -160,6 +160,29 @@ class BookmarkTest < ActiveSupport::TestCase
     assert_empty users(:spouse).bookmarks.matching("suffering").to_a
   end
 
+  test "filtered narrows to a kind, ignores an unknown one, and searches with a query" do
+    head = users(:head)
+    page = bookmarks(:head_suffering_article)
+    psalm = head.bookmarks.create!(scripture: "19:23:4", comment: "Comfort when grieving")
+    john = head.bookmarks.create!(scripture: "43:17:3", comment: "Comfort in prayer")
+
+    assert_equal [ page ], head.bookmarks.filtered(kind: "page", query: nil).to_a
+    assert_equal [ john, psalm ], head.bookmarks.filtered(kind: "scripture", query: nil).recent_first.to_a
+    assert_equal [ john, psalm, page ], head.bookmarks.filtered(kind: "video", query: nil).recent_first.to_a
+    assert_equal [ john, psalm ], head.bookmarks.filtered(kind: nil, query: "comfort").recent_first.to_a
+    assert_equal [ psalm ], head.bookmarks.filtered(kind: "scripture", query: "grieving").to_a
+    assert_empty head.bookmarks.filtered(kind: "page", query: "comfort")
+  end
+
+  test "in_collection narrows to the collection, and nil to none" do
+    article = bookmarks(:head_suffering_article)
+    article.update!(collection: collections(:head_quick_references))
+    users(:head).bookmarks.create!(scripture: "19:23:4")
+
+    assert_equal [ article ], users(:head).bookmarks.in_collection(collections(:head_quick_references)).to_a
+    assert_empty users(:head).bookmarks.in_collection(nil)
+  end
+
   test "matching never reads title or comment in SQL" do
     queries = []
     callback = ->(*, payload) { queries << payload[:sql] }

@@ -4,6 +4,7 @@
 class PersonalNotesController < ApplicationController
   include HouseholdScoped
   include TagFiltered
+  include CollectionFiltered
 
   before_action :set_personal_note, only: %i[ show edit update destroy ]
 
@@ -14,11 +15,8 @@ class PersonalNotesController < ApplicationController
     authorize PersonalNote
     @collections = Current.user.collections.for_notes.with_personal_notes_count.positioned
     @tags = Current.user.tags.with_taggings_count.order(:name)
-    @query = params[:q].to_s.squish.presence
-    @collection_id = params[:collection].presence
     @color = params[:color].presence_in(PersonalNote::FILTER_COLORS)
-    @collection = @collections.find { it.id == @collection_id } if @collection_id
-    notes = tagged(filtered(Current.user.personal_notes)).preloaded
+    notes = tagged(of_color(searched(in_collection(Current.user.personal_notes, @collections)))).preloaded
     @pinned_notes = notes.pinned.load
     @personal_notes = notes.unpinned.recent_first.load
     @total_count = Current.user.personal_notes.count
@@ -84,10 +82,8 @@ class PersonalNotesController < ApplicationController
     authorize @personal_note
   end
 
-  def filtered(notes)
-    notes = @collection ? notes.where(collection: @collection) : notes.none if @collection_id
-    notes = notes.colored(@color) if @color
-    @query ? notes.matching(@query) : notes
+  def of_color(notes)
+    @color ? notes.colored(@color) : notes
   end
 
   # A blank collection_id takes the note out of any collection. tag_names, the names the tag editor showed, are added

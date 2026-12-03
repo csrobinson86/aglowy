@@ -9,6 +9,9 @@ module Collectable
 
     validate :collection_usable
 
+    # Nil, a collection the person can't use here, narrows to nothing.
+    scope :in_collection, ->(collection) { collection ? where(collection:) : none }
+
     # Their bodies are encrypted, so search can't read them (Traps). "#Talk Prep" finds the talk-prep tag, as
     # Tag.normalize makes it; % and _ are plain characters.
     scope :matching, ->(text) do
