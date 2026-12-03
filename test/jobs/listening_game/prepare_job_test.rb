@@ -305,7 +305,9 @@ class ListeningGame::PrepareJobTest < ActiveJob::TestCase
     ListeningGame::PrepareJob.perform_later(@home)
     @home.destroy!
 
-    assert_nothing_raised { perform_enqueued_jobs }
+    # Only this job: deleting the household queued the purge of its study's file, and running that would delete the
+    # fixture's file on disk for every later test in this worker.
+    assert_nothing_raised { perform_enqueued_jobs only: ListeningGame::PrepareJob }
     assert_not_requested :post, PROVIDER
   end
 
