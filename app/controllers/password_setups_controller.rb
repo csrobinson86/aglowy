@@ -1,5 +1,5 @@
 # /password_setup?token=…, outside any household: a child chooses a password from the link a head or adult made
-# (docs/design/invitations.md, Child logins). The token is the permission, so like InvitationAcceptancesController
+# (docs/design/invitations.md, Child logins). The token is the permission, so like InvitationSignupsController
 # it skips Pundit, and a signed-out visitor is welcome.
 class PasswordSetupsController < ApplicationController
   layout "focused"
