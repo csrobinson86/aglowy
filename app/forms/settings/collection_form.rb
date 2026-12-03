@@ -12,7 +12,6 @@ class Settings::CollectionForm < ApplicationForm
       group.radio_button(value: "studies", label: "Personal study only")
       group.radio_button(value: "notes", label: "Notes only")
     end
-    f.hidden(name: :section, value: "settings", scope_name_to_model: false)
     f.submit(name: :submit, label: "Save collection", scheme: :primary)
   end
 end

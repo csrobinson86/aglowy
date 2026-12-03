@@ -66,7 +66,7 @@ end
 | Appearance | `Settings::AppearancesController#show` | `#update`, `@user.update(appearance:)` | `PATCH /account/appearance` from a household |
 | Signing in | `Settings::SignInsController#show` | `#update`, `identity.update_with_password` | `/account/sign_in` from a household |
 | My households | `Settings::MembershipsController#index` | `#destroy`, `membership.deactivate` | `DELETE /account/memberships/:id` from a household |
-| Tags and collections | `Settings::TagsController#index` | the existing `PATCH`/`DELETE /:household_id/tags/:name` and `/:household_id/collections/:id` | `GET /:household_id/tags` (My tags) |
+| Tags and collections | `Settings::TagsController#index` | the existing `PATCH`/`DELETE /:household_id/tags/:name`, and `Settings::CollectionsController` (`PATCH`/`DELETE /:household_id/settings/collections/:id`) | `GET /:household_id/tags` (My tags) |
 | Household | `Settings::HouseholdsController#show` | `#update`, `household.update_settings` | `Households::SettingsController` |
 | Meetings | `Settings::MeetingsController#show` | `#update`, `household.change_meeting_times` | `Households::MeetingTimesController` |
 | Children | `Settings::ChildrenController#show` | `Settings::MeetingHelpersController#update`; the study AI grant's own route (#203) | `Households::MeetingHelpersController` |
@@ -133,8 +133,8 @@ Frame `settings-tags.png`. Built after PSTUDY-01's first story (#199), which add
 
 - **My tags:** today's My tags list, moved here. Each tag links to its page (`/:household_id/tags/:name`) with its count and where it's used, then Rename (a Primer `Dialog` with the existing rename form) and Delete (a `Dialog` that says what happens). Renaming and deleting post to the existing `TagsController` actions, which now return to this section. The empty state: "No tags yet. Add a tag from a meeting note, a goal, a study or a note."
 - **Collections:** the person's collections (`Current.user.collections`), each with its counts ("6 notes, 4 studies") and "Used in Notes and Personal study" (or "Personal study only", "Notes only"). Then:
-  - **Edit:** a `Dialog` with a Primer form holding Name and "Use in" (both, Personal study only, Notes only). It posts to `PATCH /:household_id/collections/:id` (from #199), which keeps its rule: moving `used_in` away from a section that still has things in the collection is refused with "3 notes are in this collection. Move them first."
-  - **Delete:** a `Dialog` ("Everything in it stays; it just leaves the folder."), then `DELETE /:household_id/collections/:id`.
+  - **Edit:** a `Dialog` with a Primer form holding Name and "Use in" (both, Personal study only, Notes only). It posts to `PATCH /:household_id/settings/collections/:id` (`Settings::CollectionsController`), which keeps `Collection#revise`'s rule: moving `used_in` away from a section that still has things in the collection is refused with "3 notes are in this collection. Move them first."
+  - **Delete:** a `Dialog` ("Everything in it stays; it just leaves the folder."), then `DELETE /:household_id/settings/collections/:id`.
   - New collections are still made from Personal study or Notes. The line under the list says so.
 - **`household_tags_path` goes away with `TagsController#index`.** The tag page's breadcrumb ("Tags and collections", in place of "My tags") and the redirects after rename and delete in `TagsController` all use `household_settings_tags_path`. Search for any other caller before removing the route.
 - Both lists come from `Current.user`, so another person's tag or collection is a 404.

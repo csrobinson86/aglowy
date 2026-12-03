@@ -31,7 +31,7 @@ class Settings::TagsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#collections .Box-row", text: /Quick references\s+· 1 note, 1 bookmark\s+Used in Notes only/
     assert_select "#collections", text: /Ministry/, count: 0
     assert_select "#collections", text: /Create collections from Personal study or Notes\./
-    assert_select "form[action=?]", household_collection_path(household_id: @home, id: collections(:head_talks))
+    assert_select "form[action=?]", household_settings_collection_path(household_id: @home, id: collections(:head_talks)), count: 2
   end
 
   test "no tags and no collections yet" do
