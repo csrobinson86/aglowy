@@ -1,5 +1,6 @@
 # Inviting someone to the household by email, and resending or cancelling an open invitation from the Members page
-# (docs/design/invitations.md, "Inviting"). Accepting is InvitationAcceptancesController, outside the household.
+# (docs/design/invitations.md, "Inviting"). Accepting is InvitationSignupsController or
+# InvitationAcceptancesController, outside the household.
 class InvitationsController < ApplicationController
   include HouseholdScoped
 

@@ -33,8 +33,12 @@ Rails.application.routes.draw do
   # A person's photo, one URL on every page, outside the household scope: it's the same in each (docs/design/avatars.md).
   get "people/:user_id/avatar", to: "avatars#show", as: :avatar
   # /invitation?token=…: the token is a query parameter, never a path segment, so filtered_path keeps it out of
-  # the Rails log and Lograge (docs/design/invitations.md, Traps). Destroy is declining.
-  resource :invitation_acceptance, path: "invitation", only: %i[ show create destroy ]
+  # the Rails log and Lograge (docs/design/invitations.md, Traps). Like "/", the router picks by sign-in: Join or
+  # Decline (destroy is declining) signed in, the new-account form signed out.
+  authenticated :identity do
+    resource :invitation_acceptance, path: "invitation", only: %i[ show create destroy ]
+  end
+  resource :invitation_signup, path: "invitation", only: %i[ show create ]
   # /password_setup?token=…, where a child chooses a password from the link a head or adult made
   # (docs/design/invitations.md, Child logins). A query parameter for the same reason as the invitation's token.
   resource :password_setup, only: %i[ edit update ], path_names: { edit: "" }

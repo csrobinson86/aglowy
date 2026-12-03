@@ -74,7 +74,7 @@ Everything household-scoped is reached through `Current.household`; anything fro
 
 ### Accepting
 
-All at `/invitation?token=…` (outside any household, focused layout; the token is a query parameter, never a path segment, see Traps): `InvitationAcceptancesController#show` renders the right case, `#create` joins (or signs up and joins), `#destroy` declines. The household-side `InvitationsController` above is a different controller under `/:household_id`. Frames `accept-*.png`, `invitation-invalid.png`, `phone-accept.png`.
+All at `/invitation?token=…` (outside any household, focused layout; the token is a query parameter, never a path segment, see Traps): the router picks the controller by sign-in (`authenticated :identity`, as for `/`). Signed out, `InvitationSignupsController#show` shows the new-account form or Sign in to accept, and `#create` signs up and joins. Signed in, `InvitationAcceptancesController#show` shows Join or Decline, or the wrong-email warning; `#create` joins and `#destroy` declines. Both render the invalid page through `InvitationTokened`. The household-side `InvitationsController` above is a different controller under `/:household_id`. Frames `accept-*.png`, `invitation-invalid.png`, `phone-accept.png`.
 
 | The visitor is | They see | What happens |
 | --- | --- | --- |
