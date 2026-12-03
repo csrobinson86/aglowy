@@ -2,12 +2,11 @@
 # who asked sees it. It's never deleted but with its chat by the 7-day purge, so discarding can't give back a draft.
 class FamilyStudy::Draft < ApplicationRecord
   include Writable
+  include Ai::Discardable
 
   PURPOSE = "family_study_draft".freeze
   LENGTHS = [ 30, 45, 60 ].freeze
   PROMPT_MAX = 500
-  # The ones that use one of the household's drafts for the day (docs/design/ai.md, safety measure 9).
-  COUNTED_STATUSES = %w[ drafting drafted off_topic stopped discarded ].freeze
 
   belongs_to :household
   belongs_to :user
@@ -21,7 +20,9 @@ class FamilyStudy::Draft < ApplicationRecord
   validates :prompt, presence: true, length: { maximum: PROMPT_MAX }
   validates :length_minutes, inclusion: { in: LENGTHS }
 
-  scope :counted, -> { where(status: COUNTED_STATUSES) }
+  # The ones that use one of the household's drafts for the day: all but flagged and failed (docs/design/ai.md, safety
+  # measure 9).
+  scope :counted, -> { where.not(status: UNCOUNTED_STATUSES) }
   # While it's being asked (Ai::Requestable).
   scope :in_progress, -> { drafting }
 
@@ -44,29 +45,9 @@ class FamilyStudy::Draft < ApplicationRecord
     draft.tap { it.request_later if it.persisted? }
   end
 
-  def stop
-    change_status_to "stopped", from: self.class.drafting
-  end
-
-  # Only a draft that already counts, so discarding never makes a failed or flagged one count.
-  def discard
-    change_status_to "discarded", from: self.class.counted.where.not(status: "drafting")
-  end
-
-  # Stops a draft still being written, or discards one that's done, including one whose job finished after it was read.
-  def stop_or_discard
-    stop || discard
-  end
-
   # The outline as study notes, from our own partial with every field escaped. References stay plain text, linked
   # when the study is saved (docs/design/scripture-links.md).
   def notes_html
     ApplicationController.render(partial: "family_studies/drafts/notes", locals: { outline: outline })
   end
-
-  private
-    # Conditional, so a Stop and a job's final write never overwrite each other (docs/design/ai.md, Traps).
-    def change_status_to(status, from:)
-      (from.where(id: id).update_all(status: status, updated_at: Time.current) == 1).tap { reload }
-    end
 end

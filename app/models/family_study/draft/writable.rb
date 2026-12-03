@@ -48,7 +48,7 @@ module FamilyStudy::Draft::Writable
       keys.index_with { hash[it].is_a?(String) && hash[it].length <= TEXT_MAX ? hash[it] : "" }
     end
 
-    # They count by status (FamilyStudy::Draft::COUNTED_STATUSES) and have no Ai::Use, so nothing is given back.
+    # They count by status (FamilyStudy::Draft.counted) and have no Ai::Use, so nothing is given back.
     def give_back_use
     end
 
