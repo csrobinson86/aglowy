@@ -27,8 +27,8 @@
         <% dialog.with_body { "Everything in it stays; it just leaves the folder." } %>
         <% dialog.with_footer do %>
           <%= render(Primer::Beta::Button.new(data: { close_dialog_id: dom_id(collection, :delete_dialog) })) { "Cancel" } %>
-          <%= primer_form_with(url: household_collection_path(id: collection), method: :delete) do |f| %>
-            <%= render Collections::DeleteForm.new(f, section: "settings") %>
+          <%= primer_form_with(url: household_settings_collection_path(id: collection), method: :delete) do |f| %>
+            <%= render Collections::DeleteForm.new(f) %>
           <% end %>
         <% end %>
       <% end %>

@@ -93,6 +93,7 @@ Rails.application.routes.draw do
       resource :sign_in, only: %i[ show update ]
       resources :memberships, only: %i[ index destroy ]   # My households
       resources :tags, only: :index                        # Tags and collections
+      resources :collections, only: %i[ update destroy ]   # Edit and Delete in Tags and collections
       resource :calendar, only: :show                      # Calendar: who sees your times (docs/design/calendar.md)
       resource :time_sharing, only: :update                # Share my times
       resource :calendar_feed, only: :update               # Reset link
