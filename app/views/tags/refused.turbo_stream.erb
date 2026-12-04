@@ -1,0 +1,2 @@
+<%# The rename form again, in its dialog, which stays open with the reason. %>
+<%= turbo_stream.replace dom_id(@tag, :rename), partial: "tags/rename_form", locals: { tag: @tag } %>

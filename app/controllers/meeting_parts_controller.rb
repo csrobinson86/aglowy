@@ -5,6 +5,7 @@
 # saves its preparation and counsel with the same update.
 class MeetingPartsController < ApplicationController
   include HouseholdScoped
+  include DialogClosing
 
   before_action :set_meeting_part, only: %i[ edit update destroy ]
 
@@ -27,7 +28,7 @@ class MeetingPartsController < ApplicationController
     authorize @meeting_part
 
     if @meeting_part.save
-      close_dialog "Part added.", refresh: true
+      close_dialog fallback: household_meeting_part_path(id: @meeting_part), notice: "Part added."
     else
       render :new, status: :unprocessable_content
     end
@@ -46,13 +47,14 @@ class MeetingPartsController < ApplicationController
 
   # References typed in the preparation are linked, as on every save. A refused save shows again what sent it: the
   # dialog, or the part's page. Saved details redraw only the part, so the preparation and counsel on the page behind the
-  # dialog keep what's typed and not yet saved.
+  # dialog keep what's typed and not yet saved; a saved preparation refreshes the page. Without Turbo, it goes to the part.
   def update
     @meeting_part.assign_attributes(meeting_part_params)
     @meeting_part.link_scriptures
 
     if @meeting_part.save
-      close_dialog "Part saved.", refresh: !details_sent?
+      close_dialog fallback: household_meeting_part_path(id: @meeting_part), notice: "Part saved.",
+                   template: details_sent? ? :details_saved : :saved, redraw: details_sent?
     else
       set_draft unless details_sent?
       render details_sent? ? :edit : :show, status: :unprocessable_content
@@ -82,22 +84,5 @@ class MeetingPartsController < ApplicationController
     # The dialog sends the part's details; the part's page sends only the preparation and the counsel.
     def details_sent?
       params[:meeting_part].key?(:kind)
-    end
-
-    # Empties the dialog's frame, which closes it, then refreshes the page behind it, which shows the notice, or redraws
-    # the part and shows the notice in place. Without Turbo, it goes to the part.
-    def close_dialog(notice, refresh:)
-      respond_to do |format|
-        format.turbo_stream do
-          if refresh
-            flash[:notice] = notice
-            render :saved
-          else
-            flash.now[:notice] = notice
-            render :details_saved
-          end
-        end
-        format.html { redirect_to household_meeting_part_path(id: @meeting_part), notice:, status: :see_other }
-      end
     end
 end

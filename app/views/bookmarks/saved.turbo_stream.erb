@@ -1,0 +1,2 @@
+<%# The row behind the Edit dialog, redrawn, which closes it. %>
+<%= turbo_stream.update @bookmark, partial: "bookmarks/bookmark", locals: { bookmark: @bookmark, bookmarked: { @bookmark.key => @bookmark.id }, collections: @collections } %>

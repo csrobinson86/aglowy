@@ -71,6 +71,16 @@ class MeetingPartsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to household_meeting_part_path(household_id: @home, id: users(:head).meeting_parts.order(:created_at).last)
   end
 
+  test "without Turbo, saved details go to the part with the notice and a 303" do
+    sign_in identities(:head)
+
+    patch household_meeting_part_path(household_id: @home, id: @part), params: { meeting_part: part_params }
+
+    assert_response :see_other
+    assert_redirected_to household_meeting_part_path(household_id: @home, id: @part)
+    assert_equal "Part saved.", flash[:notice]
+  end
+
   test "a refused create shows the dialog again with :unprocessable_content" do
     sign_in identities(:head)
 

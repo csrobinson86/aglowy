@@ -46,12 +46,12 @@ class BookmarksController < ApplicationController
   def update
     @bookmark = Current.user.bookmarks.find(params[:id])
     authorize @bookmark
-    collections = Current.user.collections.for_notes.positioned
+    @collections = Current.user.collections.for_notes.positioned
 
     if @bookmark.update(bookmark_attributes)
-      render turbo_stream: turbo_stream.update(@bookmark, partial: "bookmarks/bookmark", locals: { bookmark: @bookmark, bookmarked: { @bookmark.key => @bookmark.id }, collections: })
+      render :saved
     else
-      render turbo_stream: turbo_stream.replace(helpers.dom_id(@bookmark, :edit), partial: "bookmarks/edit_form", locals: { bookmark: @bookmark, collections: }), status: :unprocessable_content
+      render :refused, status: :unprocessable_content
     end
   end
 

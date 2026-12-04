@@ -1,0 +1,2 @@
+<%# The member's row again, with why they can't be removed. %>
+<%= turbo_stream.replace @member, partial: "settings/members/member", locals: { member: @member, focused: true } %>

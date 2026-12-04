@@ -1,6 +1,7 @@
 # Adding and removing the signed-in person's tags on one of their own things (docs/design/tags.md, Pages and routes).
 # Each controller finds its parent through Current.user in set_taggable, so someone else's is a 404, and authorizes
-# it. Both answer with a Turbo Stream that replaces the tag editor. (Not named Tagging: that's the model.)
+# it. Both answer with the tag_editor Turbo Stream, which replaces the tag editor (app/views/application), or the
+# controller's own, which also redraws what shows the tags behind it. (Not named Tagging: that's the model.)
 module TaggableScoped
   extend ActiveSupport::Concern
 
@@ -27,7 +28,7 @@ module TaggableScoped
   private
 
   def render_tag_editor(status: :ok, **options)
-    editor = TagEditorComponent.new(taggable: @taggable, user: Current.user, household: Current.household, **options)
-    render turbo_stream: turbo_stream.replace(editor.id, editor), status: status
+    @editor = TagEditorComponent.new(taggable: @taggable, user: Current.user, household: Current.household, **options)
+    render :tag_editor, status:
   end
 end

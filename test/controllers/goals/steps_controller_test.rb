@@ -124,7 +124,7 @@ class Goals::StepsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Find two parables", step.reload.title
   end
 
-  # turbo-rails marks a String html_safe. The controller escapes the title, and config/initializers/turbo_streams.rb
+  # turbo-rails marks a String html_safe. The template passes the title as a String, and config/initializers/turbo_streams.rb
   # escapes any String, so another adult's title reaches the panel's title as text (#451).
   test "an HTML title comes back as text in the panel's title when an edit is invalid" do
     step = goal_steps(:parables)

@@ -11,8 +11,8 @@ class Goals::StepsController < ApplicationController
     @goal.add_step(title: step_params[:title], due_on: step_params[:due_on], assignees: assignees)
     render_changes
   rescue ActiveRecord::RecordInvalid => error
-    render turbo_stream: turbo_stream.replace("new-goal-step", partial: "goals/steps/new", locals: { goal: @goal, step: error.record }),
-           status: :unprocessable_content
+    @step = error.record
+    render :create_refused, status: :unprocessable_content
   end
 
   def update
@@ -66,13 +66,10 @@ class Goals::StepsController < ApplicationController
   # where it came from, the row or the phone panel (panel: true), and the other shows the step as saved, as does the
   # panel's title. The panel morphs, so it stays open.
   def render_step(status:, stale: false, checked_ids: nil)
-    saved = @goal.steps.find(@step.id)
+    @saved = @goal.steps.find(@step.id)
     editing = { step: @step, editable: true, editing: true, stale:, checked_ids: }
-    shown = { step: saved, editable: true }
-    row, panel = params[:panel] ? [ shown, editing ] : [ editing, shown ]
-    render turbo_stream: [ turbo_stream.replace(@step, partial: "goals/steps/step", locals: row),
-                           turbo_stream.replace(helpers.dom_id(@step, :panel_body), method: :morph, partial: "goals/steps/panel", locals: panel),
-                           turbo_stream.update("#{helpers.dom_id(@step, :panel)}-title", ERB::Util.html_escape(saved.title)) ],
-           status: status
+    shown = { step: @saved, editable: true }
+    @row, @panel = params[:panel] ? [ shown, editing ] : [ editing, shown ]
+    render :update_refused, status:
   end
 end

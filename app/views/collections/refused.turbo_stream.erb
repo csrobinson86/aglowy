@@ -1,0 +1,7 @@
+<%# The New or Edit form again, in its dialog, which stays open with the reasons. New goes back to the section it came
+    from (CollectionsController#notes?). %>
+<% if @collection.new_record? %>
+  <%= turbo_stream.replace dom_id(@collection, :new), partial: "collections/new_form", locals: { collection: @collection, section: @section } %>
+<% else %>
+  <%= turbo_stream.replace dom_id(@collection, :edit), partial: "collections/edit_form", locals: { collection: @collection } %>
+<% end %>

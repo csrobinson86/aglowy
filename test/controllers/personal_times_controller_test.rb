@@ -87,6 +87,17 @@ class PersonalTimesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to household_calendar_path(household_id: @home)
   end
 
+  test "without Turbo, deleting a time goes back to the calendar with a 303" do
+    time = spouse_time
+    sign_in identities(:spouse)
+
+    delete household_personal_time_path(household_id: @home, id: time)
+
+    assert_response :see_other
+    assert_redirected_to household_calendar_path(household_id: @home)
+    assert_nil flash[:notice]
+  end
+
   test "another person's time is a 404" do
     time = spouse_time
 

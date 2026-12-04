@@ -20,7 +20,7 @@ class TagsController < ApplicationController
     if @tag.rename(params.expect(tag: [ :name ])[:name])
       redirect_to household_settings_tags_path, notice: "Renamed to ##{@tag.name}."
     else
-      render turbo_stream: turbo_stream.replace(helpers.dom_id(@tag, :rename), partial: "tags/rename_form", locals: { tag: @tag }), status: :unprocessable_content
+      render :refused, status: :unprocessable_content
     end
   end
 
