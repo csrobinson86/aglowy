@@ -3,6 +3,7 @@
 # one closes it and refreshes the calendar, whose URL alone knows the week, the view and what's hidden.
 class Calendar::EventsController < ApplicationController
   include HouseholdScoped
+  include DialogClosing
 
   before_action :set_event, only: %i[ edit update destroy ]
 
@@ -18,7 +19,7 @@ class Calendar::EventsController < ApplicationController
     authorize @event
 
     if @event.schedule(event_params)
-      close_dialog_and_refresh
+      close_dialog fallback: household_calendar_path
     else
       render :new, status: :unprocessable_content
     end
@@ -29,7 +30,7 @@ class Calendar::EventsController < ApplicationController
 
   def update
     if @event.schedule(event_params)
-      close_dialog_and_refresh
+      close_dialog fallback: household_calendar_path
     else
       render :edit, status: :unprocessable_content
     end
@@ -37,7 +38,7 @@ class Calendar::EventsController < ApplicationController
 
   def destroy
     @event.destroy!
-    close_dialog_and_refresh
+    close_dialog fallback: household_calendar_path
   end
 
   private
@@ -55,12 +56,5 @@ class Calendar::EventsController < ApplicationController
     def repeat_params
       fields = params[:household_event]
       fields.respond_to?(:permit) ? fields.permit(:starts_on, :repeat) : {}
-    end
-
-    def close_dialog_and_refresh
-      respond_to do |format|
-        format.turbo_stream { render :saved }
-        format.html { redirect_to household_calendar_path, status: :see_other }
-      end
     end
 end

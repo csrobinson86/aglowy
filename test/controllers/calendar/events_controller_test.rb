@@ -61,6 +61,16 @@ class Calendar::EventsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "The CO's visit", 6 ], household_events(:co_visit).reload.values_at(:title, :days)
   end
 
+  test "without Turbo, deleting an event goes back to the calendar with a 303" do
+    sign_in identities(:head)
+
+    delete household_calendar_event_path(household_id: @home, id: household_events(:co_visit))
+
+    assert_response :see_other
+    assert_redirected_to household_calendar_path(household_id: @home)
+    assert_nil flash[:notice]
+  end
+
   test "a child's create is refused" do
     sign_in identities(:eli)
 

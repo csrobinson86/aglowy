@@ -61,6 +61,18 @@ class CollectionsControllerTest < ActionDispatch::IntegrationTest
     assert collection.reload.used_in_studies?
   end
 
+  test "a refused form shows a name typed as HTML as text" do
+    collection = collections(:head_talks)
+
+    patch household_collection_path(household_id: @home, id: collection), params: { collection: { name: "<script>alert(1)</script>", used_in: "notes" } }, as: :turbo_stream
+
+    assert_response :unprocessable_content
+    assert_select "turbo-stream[action=replace][target=?] template", "edit_collection_#{collection.id}" do
+      assert_select "script", count: 0
+      assert_select "input[value=?]", "<script>alert(1)</script>"
+    end
+  end
+
   test "destroy keeps its studies" do
     study = personal_studies(:head_kindness)
 

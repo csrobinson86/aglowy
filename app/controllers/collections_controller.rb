@@ -13,7 +13,8 @@ class CollectionsController < ApplicationController
     if @collection.persisted?
       redirect_to notes? ? household_personal_notes_path(collection: @collection.id) : household_personal_studies_path(collection: @collection.id), notice: "Collection created."
     else
-      render_form :new, section: notes? ? "notes" : "studies"
+      @section = notes? ? "notes" : "studies"
+      render :refused, status: :unprocessable_content
     end
   end
 
@@ -22,7 +23,7 @@ class CollectionsController < ApplicationController
     if @collection.revise(collection_params)
       redirect_to household_personal_studies_path(collection: @collection.id), notice: "Collection saved."
     else
-      render_form :edit
+      render :refused, status: :unprocessable_content
     end
   end
 
@@ -46,11 +47,5 @@ class CollectionsController < ApplicationController
   # Which section's New collection dialog it came from: section=notes from Notes, else Personal study.
   def notes?
     params[:section] == "notes"
-  end
-
-  # :new or :edit, whose form partial has the id new_collection or edit_collection_<id>.
-  def render_form(action, **locals)
-    render turbo_stream: turbo_stream.replace(helpers.dom_id(@collection, action), partial: "collections/#{action}_form", locals: { collection: @collection, **locals }),
-           status: :unprocessable_content
   end
 end

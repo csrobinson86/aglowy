@@ -1,0 +1,5 @@
+<%# The row, the phone panel's body, morphed so it stays open, and the panel's title, as Goals::StepsController#render_step
+    sets them. The title is a String, so turbo_stream escapes it (config/initializers/turbo_streams.rb). %>
+<%= turbo_stream.replace @step, partial: "goals/steps/step", locals: @row %>
+<%= turbo_stream.replace dom_id(@step, :panel_body), method: :morph, partial: "goals/steps/panel", locals: @panel %>
+<%= turbo_stream.update "#{dom_id(@step, :panel)}-title", @saved.title %>

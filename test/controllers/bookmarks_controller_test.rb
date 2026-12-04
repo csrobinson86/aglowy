@@ -504,6 +504,27 @@ class BookmarksControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Why Does God Allow Suffering?", bookmark.reload.title
   end
 
+  test "update: a title typed as HTML comes back as text in the saved row and in the refused form" do
+    bookmark = bookmarks(:head_suffering_article)
+    sign_in identities(:head)
+
+    patch household_bookmark_path(household_id: @home, id: bookmark), as: :turbo_stream, params: { bookmark: { title: "<script>alert(1)</script>", comment: "" } }
+
+    assert_response :success
+    assert_select "turbo-stream[action=update][target=?] template", dom_id(bookmark) do
+      assert_select "script", count: 0
+      assert_select "*", text: /<script>alert\(1\)<\/script>/
+    end
+
+    patch household_bookmark_path(household_id: @home, id: bookmark), as: :turbo_stream, params: { bookmark: { title: "<script>alert(1)</script>", comment: "x" * 281 } }
+
+    assert_response :unprocessable_content
+    assert_select "turbo-stream[action=replace][target=?] template", dom_id(bookmark, :edit) do
+      assert_select "script", count: 0
+      assert_select "input[value=?]", "<script>alert(1)</script>"
+    end
+  end
+
   test "update: another person's bookmark: 404" do
     sign_in identities(:spouse)
 

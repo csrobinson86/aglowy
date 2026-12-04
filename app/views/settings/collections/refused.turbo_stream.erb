@@ -1,0 +1,2 @@
+<%# Settings' Edit form again, in its Dialog, which stays open with the reason. %>
+<%= turbo_stream.replace dom_id(@collection, :edit), partial: "settings/tags/collection_form", locals: { collection: @collection } %>

@@ -4,6 +4,7 @@
 # Current.household and the item through the bag, so another household's bag, or another bag's item, is a 404.
 class GoBags::ItemsController < ApplicationController
   include HouseholdScoped
+  include DialogClosing
 
   before_action :set_go_bag
   before_action :set_item, only: %i[ edit update destroy ]
@@ -22,7 +23,7 @@ class GoBags::ItemsController < ApplicationController
     authorize @item
 
     if @item.save_with(have: have_param, by: Current.user)
-      close_dialog_or_go_to_bag
+      close_dialog fallback: household_go_bag_path(id: @go_bag)
     else
       render :new, status: :unprocessable_content
     end
@@ -35,7 +36,7 @@ class GoBags::ItemsController < ApplicationController
     @item.assign_attributes(item_params)
 
     if @item.save_with(have: have_param, by: Current.user)
-      close_dialog_or_go_to_bag
+      close_dialog fallback: household_go_bag_path(id: @go_bag)
     else
       render :edit, status: :unprocessable_content
     end
@@ -44,7 +45,7 @@ class GoBags::ItemsController < ApplicationController
   # Without a second question, since an item is quick to add back.
   def destroy
     @item.destroy!
-    close_dialog_or_go_to_bag
+    close_dialog fallback: household_go_bag_path(id: @go_bag)
   end
 
   private
@@ -71,11 +72,9 @@ class GoBags::ItemsController < ApplicationController
       have_param.nil? ? @item.acquired? : ActiveModel::Type::Boolean.new.cast(have_param)
     end
 
-    def close_dialog_or_go_to_bag
-      if turbo_frame_request?
-        render :saved, formats: :turbo_stream
-      else
-        redirect_to household_go_bag_path(id: @go_bag), status: :see_other
-      end
+    # An item opened directly, as from a notification, is a page with no frame to empty, so its Turbo submit goes back
+    # to the bag (docs/design/go-bags.md, An item).
+    def dialog_request?
+      turbo_frame_request?
     end
 end

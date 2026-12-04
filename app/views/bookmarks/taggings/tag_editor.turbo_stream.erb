@@ -1,0 +1,5 @@
+<%# The row's tags behind the dialog change with the editor, so a person who adds one and cancels still sees it, in
+    the row's labels and in its muted line on a phone. %>
+<%= turbo_stream.replace @editor.id, @editor %>
+<%= turbo_stream.update dom_id(@taggable, :tags), partial: "tags/labels", locals: { taggable: @taggable } %>
+<%= turbo_stream.update dom_id(@taggable, :phone_tags), partial: "bookmarks/phone_tags", locals: { bookmark: @taggable } %>

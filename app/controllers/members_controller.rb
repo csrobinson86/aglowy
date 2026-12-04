@@ -28,8 +28,7 @@ class MembersController < ApplicationController
     authorize @member = Current.household.memberships.active.preloaded.find(params[:id])
 
     if !@member.deactivate
-      render turbo_stream: turbo_stream.replace(@member, partial: "settings/members/member", locals: { member: @member, focused: true }),
-             status: :unprocessable_content
+      render :refused, status: :unprocessable_content
     elsif @member == Current.membership
       redirect_to households_path(household_id: nil), notice: "You left the #{Current.household.name}.", status: :see_other
     else

@@ -76,6 +76,14 @@ class DailyBriefs::Plans::DaysControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Luke", @tuesday.reload.reading
   end
 
+  test "update without Turbo answers with a 303" do
+    patch household_daily_brief_plan_day_path(household_id: @home, wday: 3), params: { daily_brief_day: { reading: "John" } }
+
+    assert_response :see_other
+    assert_redirected_to household_daily_brief_plan_path(household_id: @home)
+    assert_equal "Wednesday saved.", flash[:notice]
+  end
+
   test "a blank box removes the topic, and a blank reading or examples leaves the brief to choose" do
     patch household_daily_brief_plan_day_path(household_id: @home, wday: 2),
           params: { daily_brief_day: { reading: "", examples: " ",

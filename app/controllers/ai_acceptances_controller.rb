@@ -7,13 +7,13 @@ class AiAcceptancesController < ApplicationController
   before_action { authorize Current.user, policy_class: Ai::AcceptancePolicy }
 
   def create
-    acceptance = Current.user.accept_ai_terms(understood: params.dig(:ai_acceptance, :understood))
+    @acceptance = Current.user.accept_ai_terms(understood: params.dig(:ai_acceptance, :understood))
 
-    if acceptance.persisted?
+    if @acceptance.persisted?
       redirect_to return_path, status: :see_other
     else
-      render turbo_stream: turbo_stream.replace(:ai_terms, partial: "ai_acceptances/form", locals: { acceptance:, return_to: return_path, not_now: params[:not_now] != "false" }),
-        status: :unprocessable_content
+      @return_to, @not_now = return_path, params[:not_now] != "false"
+      render :refused, status: :unprocessable_content
     end
   end
 
