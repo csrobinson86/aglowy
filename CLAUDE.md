@@ -149,6 +149,9 @@ households or roles. The non-negotiables:
 - Server-rendered ERB. Turbo Frames and Turbo Streams for dynamic updates.
 - `turbo_stream.*` escapes a String, as ERB does (`config/initializers/turbo_streams.rb`).
   Pass HTML as a partial, a component or a block, never as an `html_safe` String.
+- A Turbo Stream response with a partial, a string or more than one action is a
+  `.turbo_stream.erb` template; one component or a refresh may stay inline.
+- A dialog closes after a save through `DialogClosing#close_dialog`.
 - Stimulus controllers for JavaScript behavior.
 - No client-side routing, no client-side state management.
 - **Simple reuse** → partials with strict locals.

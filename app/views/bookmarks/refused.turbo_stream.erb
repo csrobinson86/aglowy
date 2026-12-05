@@ -1,0 +1,2 @@
+<%# The Edit form again, in its dialog, with the reasons by the fields. %>
+<%= turbo_stream.replace dom_id(@bookmark, :edit), partial: "bookmarks/edit_form", locals: { bookmark: @bookmark, collections: @collections } %>

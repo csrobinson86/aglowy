@@ -3,6 +3,7 @@
 # 404. A refused save shows the dialog again with the reasons; a saved one closes it and refreshes the calendar.
 class PersonalTimesController < ApplicationController
   include HouseholdScoped
+  include DialogClosing
 
   before_action :set_personal_time, only: %i[ edit update destroy ]
 
@@ -17,7 +18,7 @@ class PersonalTimesController < ApplicationController
     authorize @personal_time
 
     if @personal_time.plan(personal_time_params, household: Current.household)
-      close_dialog_and_refresh
+      close_dialog fallback: household_calendar_path
     else
       render :new, status: :unprocessable_content
     end
@@ -28,7 +29,7 @@ class PersonalTimesController < ApplicationController
 
   def update
     if @personal_time.plan(personal_time_params, household: Current.household)
-      close_dialog_and_refresh
+      close_dialog fallback: household_calendar_path
     else
       render :edit, status: :unprocessable_content
     end
@@ -36,7 +37,7 @@ class PersonalTimesController < ApplicationController
 
   def destroy
     @personal_time.destroy!
-    close_dialog_and_refresh
+    close_dialog fallback: household_calendar_path
   end
 
   private
@@ -53,12 +54,5 @@ class PersonalTimesController < ApplicationController
     # The zone a time is saved in: the person's own, or the household's that saving the first one will settle.
     def zone_shown
       Current.user.time_zone || Current.household.time_zone
-    end
-
-    def close_dialog_and_refresh
-      respond_to do |format|
-        format.turbo_stream { render :saved }
-        format.html { redirect_to household_calendar_path, status: :see_other }
-      end
     end
 end

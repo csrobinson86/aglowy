@@ -1,0 +1,3 @@
+<%# The chips under the goal's why on a phone change with the editor in the Tags dialog, so closing it shows them. %>
+<%= turbo_stream.replace @editor.id, @editor %>
+<%= turbo_stream.update dom_id(@taggable, :tags), partial: "tags/labels", locals: { taggable: @taggable } %>

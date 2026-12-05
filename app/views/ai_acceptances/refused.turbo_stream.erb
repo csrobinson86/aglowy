@@ -1,0 +1,2 @@
+<%# The terms again, unticked, with the reason by the box. %>
+<%= turbo_stream.replace :ai_terms, partial: "ai_acceptances/form", locals: { acceptance: @acceptance, return_to: @return_to, not_now: @not_now } %>

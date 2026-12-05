@@ -10,8 +10,7 @@ class Settings::CollectionsController < ApplicationController
     if @collection.revise(collection_params)
       redirect_to household_settings_tags_path, notice: "Collection saved."
     else
-      render turbo_stream: turbo_stream.replace(helpers.dom_id(@collection, :edit), partial: "settings/tags/collection_form", locals: { collection: @collection }),
-             status: :unprocessable_content
+      render :refused, status: :unprocessable_content
     end
   end
 

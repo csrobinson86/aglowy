@@ -94,6 +94,15 @@ class DailyBriefs::Plans::FocusAreasControllerTest < ActionDispatch::Integration
     assert_equal "Focus area added.", flash[:notice]
   end
 
+  test "update without Turbo goes back to the plan with the notice and a 303" do
+    patch household_daily_brief_plan_focus_area_path(household_id: @home, id: area_named("Reaching out")),
+          params: { daily_brief_focus_area: { name: "Reaching out to others" } }
+
+    assert_response :see_other
+    assert_redirected_to household_daily_brief_plan_path(household_id: @home)
+    assert_equal "Focus area saved.", flash[:notice]
+  end
+
   test "a refused create re-renders the dialog with :unprocessable_content" do
     assert_no_difference -> { DailyBrief::FocusArea.count } do
       post household_daily_brief_plan_focus_areas_path(household_id: @home),

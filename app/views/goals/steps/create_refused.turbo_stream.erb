@@ -1,0 +1,2 @@
+<%# The new step's form again, with the reasons. %>
+<%= turbo_stream.replace "new-goal-step", partial: "goals/steps/new", locals: { goal: @goal, step: @step } %>

@@ -74,6 +74,16 @@ class GoBags::ItemsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to bag_path
   end
 
+  test "a Turbo submit outside the dialog's frame, from an item opened as a page, goes back to the bag with a 303" do
+    sign_in identities(:head)
+
+    patch item_path(go_bag_items(:flashlight)), params: { go_bag_item: { name: "Torch" } }, as: :turbo_stream
+
+    assert_response :see_other
+    assert_redirected_to bag_path
+    assert_equal "Torch", go_bag_items(:flashlight).reload.name
+  end
+
   test "a head and an adult change an item, and We have it both ways" do
     sign_in identities(:head)
     get edit_item_path(go_bag_items(:flashlight)), headers: { "Turbo-Frame" => "go_bag_item_dialog" }
