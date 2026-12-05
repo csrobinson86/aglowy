@@ -625,7 +625,7 @@ class MeetingNotesControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "main ul li", count: 2
     assert_select "main ul li svg.octicon-ruby", count: 2
-    assert_equal [ "Isaiah 41:10", "Philippians 4:6-7" ], css_select("main ul li strong").map(&:text)
+    assert_equal [ "Isaiah 41:10", "Philippians 4:6, 7" ], css_select("main ul li strong").map(&:text)
     assert_select "main ul li", text: /Jehovah doesn't just watch; he takes hold of my hand./
   end
 

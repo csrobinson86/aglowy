@@ -85,7 +85,7 @@ Parts that don't repeat are unique per note (validated in the model; a partial u
 | `insight` | text | `encrypts :insight` | What the person found; personal |
 | `position` | integer | not null | |
 
-`Scripture` (a PORO in `app/models/scripture.rb`) parses references with the 66 English book names and common abbreviations ("Isa", "Ps", "1 Pet"). An unparseable reference is a validation error on the field: "Use a reference like Isaiah 41:10."
+`Bible::Reference.parse` reads the reference: the same references a scripture link accepts (`docs/design/scripture-links.md`), with the book names and abbreviations in `config/bible.yml` and each chapter's real verse count. A one-chapter book takes its chapter ("Jude 1:3"). An unparseable reference is a validation error on the field: "Use a reference like Isaiah 41:10."
 
 ### `MeetingNote::Sharing`
 
