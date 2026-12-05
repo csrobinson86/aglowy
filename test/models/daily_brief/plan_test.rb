@@ -351,6 +351,21 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
     assert_operator left_out, :>, 0
   end
 
+  test "latest_brief is today's when there is one, else the newest before it, never a later day's, and nil with none" do
+    travel_to Time.utc(2026, 11, 17, 12)
+    user = users(:head)
+    plan = DailyBrief::Plan.start(user, starter: "husband_and_father")
+    assert_nil plan.latest_brief
+
+    older = DailyBrief.for(user, on: Date.new(2026, 11, 14))
+    newer = DailyBrief.for(user, on: Date.new(2026, 11, 16))
+    DailyBrief.for(user, on: Date.new(2026, 11, 18))
+    assert_equal newer, plan.latest_brief
+    assert_equal older, plan.latest_brief(through: Date.new(2026, 11, 15))
+
+    assert_equal DailyBrief.for(user), plan.latest_brief
+  end
+
   private
     def insert_plan(**attributes)
       DailyBrief::Plan.insert!({ user_id: users(:head).id, started_at: Time.current, **attributes })

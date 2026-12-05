@@ -105,6 +105,15 @@ class ShareableTest < ActiveSupport::TestCase
     end
   end
 
+  test "shared_by_others_with leaves out the viewer's own shared records and keeps others'" do
+    mine = meeting_notes(:head_midweek)
+    theirs = users(:spouse).start_meeting_note(kind: "midweek", week_of: Date.new(2026, 11, 16))
+    [ mine, theirs ].each { it.share_with(households(:home)) }
+
+    assert_equal [ theirs ], MeetingNote.shared_by_others_with(households(:home), users(:head)).to_a
+    assert_equal [ mine ], MeetingNote.shared_by_others_with(households(:home), users(:spouse)).to_a
+  end
+
   private
     def own(model, user)
       case model.name

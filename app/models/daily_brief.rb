@@ -26,6 +26,11 @@ class DailyBrief < ApplicationRecord
     accepted = Ai::Acceptance.where(version: Rails.configuration.x.ai.terms_version).select(:user_id)
     where(on: date).and(where(id: Writing.select(:daily_brief_id)).or(where.not(user_id: accepted)))
   end
+  # Today's briefs, by the household's date, that the others there shared with it, oldest first, with what Home's card
+  # reads (For the children, and sharing).
+  scope :thoughts_shared_with, ->(household, viewer) do
+    shared_by_others_with(household, viewer).where(on: household.today).includes(:user, :writings).order(:created_at)
+  end
 
   # Today's brief (or the day's), found or made under the person's lock: the one Plan#pause takes, so none is made once
   # the plan is paused, though one already made is still found. With pause_if_unseen (the morning job only), a day with

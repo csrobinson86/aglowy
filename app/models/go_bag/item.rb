@@ -106,7 +106,7 @@ class GoBag::Item < ApplicationRecord
       today = household.today
       next unless use_by&.between?(today, today + SOON) && Acquisition.lock.exists?(item_id: id)
 
-      (people || household.memberships.active.where(role: %w[ head adult ]).includes(:user).map(&:user)).each do |person|
+      (people || household.memberships.active.grown_up.includes(:user).map(&:user)).each do |person|
         person.notify(kind: "go_bag_use_by", household:, subject: self, data: { use_by: use_by.iso8601 },
                       dedupe_key: "go_bag_use_by:#{id}:#{use_by.iso8601}")
       end

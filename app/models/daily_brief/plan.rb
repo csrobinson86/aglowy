@@ -110,6 +110,11 @@ class DailyBrief::Plan < ApplicationRecord
     user.daily_briefs.find_by(on: user.today) unless paused?
   end
 
+  # The person's newest brief on or before +through+, for the brief's page; never a later day's (The brief).
+  def latest_brief(through: user.today)
+    user.daily_briefs.where(on: ..through).order(on: :desc).first
+  end
+
   # Seven briefs in a row the person never saw: the newest seven made since started_at and dated before today, all with
   # no seen_at. Today's own brief never counts, so one already made today is never a reason to pause.
   def gone_unseen?(today = user.today)

@@ -29,7 +29,7 @@ class Settings::StudyGuidesController < ApplicationController
     def family_study_household
       return Current.household unless Current.membership.child?
 
-      @user.memberships.active.where(role: %w[ head adult ]).order(:created_at).first.household
+      @user.first_grown_up_household
     end
     helper_method :family_study_household
 

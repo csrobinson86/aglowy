@@ -36,7 +36,7 @@ class PersonalGoalsController < ApplicationController
   # Shared goals sort by target date, like the Active tab; titles are encrypted.
   def goals_with_status(status)
     if status == "shared"
-      Goal.shared_with(Current.household).where.not(user: Current.user).order(:target_on)
+      Goal.shared_by_others_with(Current.household, Current.user).order(:target_on)
     else
       Current.user.goals.with_status(status)
     end

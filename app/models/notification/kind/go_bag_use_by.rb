@@ -11,7 +11,7 @@ class Notification::Kind::GoBagUseBy < Notification::Kind
 
   # Heads and adults keep the bags up to date.
   def offered_to?(user)
-    user.memberships.active.where(role: %w[ head adult ]).exists?
+    user.memberships.active.grown_up.exists?
   end
 
   def title

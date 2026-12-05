@@ -390,6 +390,22 @@ class DailyBriefTest < ActiveSupport::TestCase
     end
   end
 
+  test "thoughts_shared_with holds today's briefs others shared here, oldest first: not yesterday's, not the viewer's, not one shared elsewhere" do
+    DailyBrief::Plan.start(users(:spouse), starter: "wife_and_mother")
+    hannahs = DailyBrief.for(@user)
+    DailyBrief.for(@user, on: Date.new(2026, 11, 16)).share_with(households(:home))
+    # Made a minute earlier but saved second, so only ordering by created_at puts it first.
+    spouses = travel_to(1.minute.ago) { DailyBrief.for(users(:spouse)) }.tap { it.share_with(households(:home)) }
+    hannahs.share_with(households(:parents))
+
+    assert_empty DailyBrief.thoughts_shared_with(households(:home), users(:spouse))
+
+    hannahs.share_with(households(:home))
+
+    assert_equal [ hannahs ], DailyBrief.thoughts_shared_with(households(:home), users(:spouse)).to_a
+    assert_equal [ spouses, hannahs ], DailyBrief.thoughts_shared_with(households(:home), users(:eli)).to_a
+  end
+
   test "keep_as_note makes the owner's note titled with the brief's date, with the thread and every section" do
     brief = DailyBrief.for(@user)
     written_writing(brief)

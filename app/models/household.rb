@@ -117,7 +117,7 @@ class Household < ApplicationRecord
     items = go_bag_items.use_by_reminder_due(today).to_a
     return if items.none?
 
-    people = memberships.active.where(role: %w[ head adult ]).includes(:user).map(&:user)
+    people = memberships.active.grown_up.includes(:user).map(&:user)
     items.each { it.remind_about_use_by_now(household: self, people:) }
   end
 
