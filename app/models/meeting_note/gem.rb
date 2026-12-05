@@ -8,19 +8,21 @@ class MeetingNote::Gem < ApplicationRecord
   validates :position, presence: true
   validate :scripture_is_a_reference, :meeting_note_is_midweek
 
-  # Keeps the reference as typed and fills the book, chapter and verses from it, or clears them.
+  # Keeps the reference as typed and fills the book, chapter and verses from it, or clears them. It accepts what a
+  # scripture link accepts (docs/design/scripture-links.md), so "Jude 30" and "Isaiah 41:10, 13" are refused.
   def scripture=(reference)
     super
-    parsed = Scripture.parse(reference)
-    self.book_number = parsed&.book_number
+    parsed = Bible::Reference.parse(reference)
+    self.book_number = parsed&.book&.number
     self.chapter = parsed&.chapter
-    self.verse_start = parsed&.verse_start
-    self.verse_end = parsed&.verse_end
+    self.verse_start = parsed&.first_verse
+    self.verse_end = parsed&.last_verse
   end
 
-  # The reference written out in full, as the read view shows it: "Phil 4:6, 7" is "Philippians 4:6-7".
+  # The reference written out in full, as the read view shows it: "Phil 4:6, 7" is "Philippians 4:6, 7". Built from the
+  # columns without checking them, so a gem saved under the old, looser parser still reads.
   def reference
-    Scripture.new(book_number:, chapter:, verse_start:, verse_end:)
+    Bible::Reference.new(book: Bible::Book.find(book_number), chapter:, first_verse: verse_start, last_verse: verse_end)
   end
 
   private

@@ -40,8 +40,32 @@ class MeetingNote::GemTest < ActiveSupport::TestCase
     assert_equal "Jehovah holds on to me when I feel weak", gem.reload.insight
   end
 
-  test "reference is the normalised reference" do
-    assert_equal "Philippians 4:6-7", meeting_note_gems(:head_anxiety).reference.to_s
+  test "reference is the normalised reference, written our way" do
+    assert_equal "Philippians 4:6, 7", meeting_note_gems(:head_anxiety).reference.to_s
+  end
+
+  test "a reference that doesn't exist, or verses not in a row, is refused and leaves the columns empty" do
+    [ "Jude 30", "Psalm 23:7", "Isaiah 41:10, 13" ].each do |typed|
+      gem = meeting_note_gems(:head_strength).tap { it.scripture = typed }
+
+      assert_not gem.valid?, typed
+      assert_equal [ "Use a reference like Isaiah 41:10." ], gem.errors[:scripture], typed
+      assert_equal [ nil, nil, nil, nil ], [ gem.book_number, gem.chapter, gem.verse_start, gem.verse_end ], typed
+    end
+  end
+
+  test "a one-chapter book is cited with its chapter: Jude 1:3" do
+    gem = meeting_note_gems(:head_strength).tap { it.scripture = "Jude 1:3" }
+
+    assert gem.valid?
+    assert_equal [ 65, 1, 3, 3 ], [ gem.book_number, gem.chapter, gem.verse_start, gem.verse_end ]
+  end
+
+  test "a gem saved before, whose columns Bible::Reference would refuse, still has a reference" do
+    gem = meeting_note_gems(:head_strength)
+    gem.update_columns(book_number: 19, chapter: 23, verse_start: 7, verse_end: 7)
+
+    assert_equal "Psalm 23:7", gem.reload.reference.to_s
   end
 
   test "a gem on a weekend note is invalid" do
