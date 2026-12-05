@@ -165,6 +165,11 @@ class User < ApplicationRecord
     active_households.find_by(id: id)
   end
 
+  # The household of their oldest active head or adult seat, or nil for someone who is a child everywhere.
+  def first_grown_up_household
+    memberships.active.grown_up.order(:created_at).first&.household
+  end
+
   # Children can't start a household (docs/design/invitations.md, Traps). Seats count active or not, so an adult
   # who left every household still can, and someone who only ever had child seats still can't. Someone with no
   # seats yet can. Read from the loaded seats, so it answers for unsaved people too.
@@ -193,6 +198,6 @@ class User < ApplicationRecord
 
   private
     def head_or_adult_somewhere?
-      memberships.active.where(role: %w[ head adult ]).exists?
+      memberships.active.grown_up.exists?
     end
 end

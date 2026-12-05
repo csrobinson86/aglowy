@@ -12,7 +12,7 @@ class Notification::Kind::InvitationUnaccepted < Notification::Kind
 
   # Heads and adults can both invite.
   def offered_to?(user)
-    user.memberships.active.where(role: %w[ head adult ]).exists?
+    user.memberships.active.grown_up.exists?
   end
 
   def title

@@ -111,6 +111,24 @@ class UserTest < ActiveSupport::TestCase
     assert users(:eli).child_in_every_household?
   end
 
+  test "first_grown_up_household is the household of the oldest active head or adult seat" do
+    memberships(:head_in_parents).update_column(:created_at, 2.days.ago)
+    memberships(:head_in_home).update_column(:created_at, 1.day.ago)
+
+    assert_equal households(:parents), users(:head).first_grown_up_household
+  end
+
+  # Eli's child seat in home and the inactive adult seat are both older than the active adult seat in parents.
+  test "first_grown_up_household skips a child seat and an inactive one, and is nil for someone who is a child everywhere" do
+    eli = users(:eli)
+    assert_nil eli.first_grown_up_household
+
+    eli.memberships.create!(household: households(:other), role: :adult, active: false, created_at: 2.days.ago)
+    eli.memberships.create!(household: households(:parents), role: :adult)
+
+    assert_equal households(:parents), eli.first_grown_up_household
+  end
+
   test "give_login makes a confirmed username-only login whose password nobody knows" do
     identity = users(:sofia).give_login(username: "Sofia.Rivera")
 

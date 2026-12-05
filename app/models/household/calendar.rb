@@ -89,7 +89,7 @@ class Household::Calendar
     def meeting_parts
       return [] unless shown?("meetings") && shown?("meeting_parts")
 
-      shared = MeetingPart.shared_with(household).where.not(user: viewer).eager_load(:user)
+      shared = MeetingPart.shared_by_others_with(household, viewer).eager_load(:user)
       [ viewer.meeting_parts, shared ].flat_map { it.where(meeting_on: range).to_a }.map { Item.from_meeting_part(it, household:, viewer:) }
     end
 

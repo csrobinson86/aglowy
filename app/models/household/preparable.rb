@@ -8,7 +8,7 @@ module Household::Preparable
     # The first active head or adult who has accepted the AI terms: the person who turned the feature on, then the heads,
     # then the adults, oldest membership first. Never a child, or someone who has left.
     def ai_owner(enabled_by_id)
-      owners = memberships.active.where(role: %w[ head adult ]).by_role.includes(:user).map(&:user).select(&:accepted_ai_terms?)
+      owners = memberships.active.grown_up.by_role.includes(:user).map(&:user).select(&:accepted_ai_terms?)
       owners.find { it.id == enabled_by_id } || owners.first
     end
 

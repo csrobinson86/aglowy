@@ -43,7 +43,7 @@ module User::AiLimited
   # Head or adult in any active household, or a child with a head's grant in any of them: personal study is the
   # person's, not one household's (docs/design/personal-study.md, Who can do what).
   def may_ask_study_ai?
-    memberships.active.merge(Membership.where(role: %w[ head adult ]).or(Membership.child.with_study_ai_grant)).exists?
+    memberships.active.merge(Membership.grown_up.or(Membership.child.with_study_ai_grant)).exists?
   end
 
   # Head or adult in any active household. Meeting parts are the person's, not one household's, and children never get
@@ -71,7 +71,7 @@ module User::AiLimited
     # docs/design/meeting-prep.md, The owner).
     def prepare_ai_weeks_later
       ActiveRecord.after_all_transactions_commit do
-        households = Household.where(id: memberships.active.where(role: %w[ head adult ]).select(:household_id))
+        households = Household.where(id: memberships.active.grown_up.select(:household_id))
           .includes(:meeting_helper, :meeting_prep)
         households.select(&:listening_game_due?).each(&:prepare_listening_game_later)
         households.select(&:meeting_prep?).each(&:prepare_meeting_prep_later)

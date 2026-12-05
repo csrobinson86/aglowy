@@ -14,7 +14,7 @@ module User::StudyGuidePreparable
     # StudyGuide::PrepareJob runs for people in both: the setting on, and a head or adult in an active household. Not
     # preloaded, so study_guide_on? reads the setting at each person's turn, not when their batch was loaded.
     scope :with_study_guide_on, -> { joins(:weekly_study_guide) }
-    scope :head_or_adult_somewhere, -> { where(id: Membership.active.where(role: %w[ head adult ]).select(:user_id)) }
+    scope :head_or_adult_somewhere, -> { where(id: Membership.active.grown_up.select(:user_id)) }
   end
 
   # The parts still missing from this week, the Monday where the person lives (Trap 6), while their study guide is on

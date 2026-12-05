@@ -34,6 +34,14 @@ class MembershipTest < ActiveSupport::TestCase
     end
   end
 
+  test "grown_up holds heads and adults, not children, the same whether active comes before or after it" do
+    seats = households(:home).memberships
+    grown_ups = memberships(:head_in_home, :spouse_in_home).sort_by(&:id)
+
+    assert_equal grown_ups, seats.active.grown_up.sort_by(&:id)
+    assert_equal grown_ups, seats.grown_up.active.sort_by(&:id)
+  end
+
   test "sole_head? is true for the only active head" do
     assert memberships(:head_in_home).sole_head?
   end

@@ -9,6 +9,7 @@ class Membership < ApplicationRecord
   enum :role, %i[ head adult child ].index_by(&:itself), default: :adult, validate: true
 
   scope :active, -> { where(active: true) }
+  scope :grown_up, -> { where(role: %w[ head adult ]) }
   scope :preloaded, -> { includes(user: [ :identity, { avatar_attachment: :blob } ]) }
   scope :by_role, -> { in_order_of(:role, roles.keys).order(:created_at) }
   scope :by_household_name, -> { includes(:household).order("households.name") }

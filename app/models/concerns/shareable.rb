@@ -15,6 +15,8 @@ module Shareable
       where(id: unscoped.joins(:sharings).where(sharings: { household_id: household }).select(:id))
         .where(user_id: household.memberships.active.select(:user_id))
     end
+    # What the others there share with +viewer+: never the viewer's own.
+    scope :shared_by_others_with, ->(household, viewer) { shared_with(household).where.not(user: viewer) }
   end
 
   class_methods do
