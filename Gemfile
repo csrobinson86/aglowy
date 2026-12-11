@@ -52,7 +52,7 @@ gem "ruby_llm"
 # ─── Images ───────────────────────────────────────────────────────────────────
 # libvips, for avatars only: crop, resize and strip a photo on the server (docs/design/avatars.md).
 # Active Storage variants stay off (config/application.rb).
-gem "image_processing", "~> 2.2"
+gem "image_processing", "~> 2.3"
 # image_processing 2 leaves its backend to the app; Avatarable also reads headers with Vips::Image directly.
 gem "ruby-vips", "~> 2.0"
 
