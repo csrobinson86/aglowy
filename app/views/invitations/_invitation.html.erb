@@ -1,6 +1,6 @@
 <%# locals: (invitation:) %>
 <% role = invitation.role.humanize %>
-<% until_date = l(invitation.expires_on, format: "%b %-d") %>
+<% until_date = l(invitation.expires_on, format: :short_month_day) %>
 <%= render(Primer::Beta::Octicon.new(icon: :mail, color: :muted, mr: 3, flex_shrink: 0)) %>
 <div class="flex-auto min-width-0">
   <div class="text-bold css-truncate css-truncate-overflow"><%= invitation.email %></div>

@@ -15,7 +15,7 @@ class Notification::Kind::GoBagUseBy < Notification::Kind
   end
 
   def title
-    "#{subject.name} in #{subject.go_bag.name}: use by #{use_by.strftime("%B %-d")}"
+    "#{subject.name} in #{subject.go_bag.name}: use by #{I18n.l(use_by, format: :month_day)}"
   end
 
   def body

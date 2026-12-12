@@ -6,7 +6,7 @@
     1st it reads "Nov 1", so its label, "Sunday, Nov 1", holds what it shows (docs/design/calendar.md, The page). %>
 <div class="calendar-month">
   <% period.days.first(7).each do |day| %>
-    <div class="calendar-month__weekday" aria-hidden="true"><%= day.strftime("%a") %></div>
+    <div class="calendar-month__weekday" aria-hidden="true"><%= l(day, format: :short_weekday) %></div>
   <% end %>
   <% period.days.each_slice(7) do |week| %>
     <div class="calendar-month__week">
@@ -14,7 +14,7 @@
         <% mine, household_items = calendar.items_on(day).partition(&:my_time?) %>
         <% all_day, timed = household_items.partition(&:all_day) %>
         <%= tag.div class: [ "calendar-month__day", "calendar-month__day--column-#{column}", { "calendar-month__day--outside": !period.in_month?(day), "calendar-month__day--today": day == today } ], aria: { current: ("date" if day == today) } do %>
-          <%= link_to (day.day == 1 ? day.strftime("%b %-d") : day.day), calendar_page_path("week", day, hide:), class: "calendar-month__number", aria: { label: day.strftime("%A, %b %-d") } %>
+          <%= link_to (day.day == 1 ? l(day, format: :short_month_day) : day.day), calendar_page_path("week", day, hide:), class: "calendar-month__number", aria: { label: l(day, format: :next_card) } %>
           <div class="calendar-month__items">
             <% if all_day.any? %>
               <div class="calendar-month__all-day">

@@ -153,6 +153,8 @@ households or roles. The non-negotiables:
   `.turbo_stream.erb` template; one component or a refresh may stay inline.
 - A dialog closes after a save through `DialogClosing#close_dialog`.
 - Stimulus controllers for JavaScript behavior.
+- Dates and times a person reads go through `l(value, format: :name)` (`I18n.l` in models and forms), with the formats in
+  `config/locales/en.yml`. Use `strftime` only for machine formats: input values, the iCal feed and dates in AI prompts.
 - No client-side routing, no client-side state management.
 - **Simple reuse** → partials with strict locals.
 - **Complex UI logic, multiple states, or cross-page reuse** → ViewComponent.

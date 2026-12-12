@@ -82,6 +82,6 @@ class GoBagItemRowComponent < ApplicationComponent
 
     # "Dec 20", with the year when it isn't this one.
     def short_date(date)
-      date.strftime(date.year == today.year ? "%b %-d" : "%b %-d, %Y")
+      l(date, format: date.year == today.year ? :short_month_day : :short_month_day_year)
     end
 end

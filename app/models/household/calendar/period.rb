@@ -21,15 +21,15 @@ Household::Calendar::Period = Data.define(:view, :date) do
 
   # "November 16 – 22, 2026", "November 30 – December 6, 2026", or "November 2026".
   def title
-    return date.strftime("%B %Y") if month?
+    return I18n.l(date, format: :month_year) if month?
 
     first, last = range.first, range.last
     if first.year != last.year
-      "#{first.strftime("%B %-d, %Y")} – #{last.strftime("%B %-d, %Y")}"
+      "#{I18n.l(first, format: :month_day_year)} – #{I18n.l(last, format: :month_day_year)}"
     elsif first.month != last.month
-      "#{first.strftime("%B %-d")} – #{last.strftime("%B %-d, %Y")}"
+      "#{I18n.l(first, format: :month_day)} – #{I18n.l(last, format: :month_day_year)}"
     else
-      "#{first.strftime("%B %-d")} – #{last.strftime("%-d, %Y")}"
+      "#{I18n.l(first, format: :month_day)} – #{I18n.l(last, format: :day_year)}"
     end
   end
 
@@ -38,7 +38,7 @@ Household::Calendar::Period = Data.define(:view, :date) do
     return title if month?
 
     first, last = range.first, range.last
-    "#{first.strftime("%b %-d")} – #{last.strftime(first.month == last.month ? "%-d" : "%b %-d")}"
+    "#{I18n.l(first, format: :short_month_day)} – #{(first.month == last.month ? last.day : I18n.l(last, format: :short_month_day))}"
   end
 
   def previous_date

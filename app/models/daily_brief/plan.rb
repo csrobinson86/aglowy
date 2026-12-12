@@ -51,7 +51,7 @@ class DailyBrief::Plan < ApplicationRecord
 
   # "5:00 AM".
   def ready_by(minutes = ready_at_minutes)
-    Time.utc(2000).advance(minutes:).strftime("%-l:%M %p")
+    I18n.l(Time.utc(2000).advance(minutes:), format: :clock_with_meridiem)
   end
 
   # Adds a focus area at the end, or returns it unsaved with the reasons. Under the plan's lock, so two tabs adding at

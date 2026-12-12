@@ -11,19 +11,19 @@ module NotificationsHelper
     time, today = notification.created_at.in_time_zone(zone), Time.current.in_time_zone(zone).to_date
 
     if time.to_date == today
-      time.strftime("%-l:%M %p")
+      l(time, format: :clock_with_meridiem)
     elsif time.to_date > today - 7
-      time.strftime("%A")
+      l(time, format: :weekday)
     else
-      time.strftime("%B %-d")
+      l(time, format: :month_day)
     end
   end
 
   # Under a device in Phones and browsers: "Added November 12 · last used today", in the person's zone.
   def push_subscription_dates(subscription, zone)
     today = Time.current.in_time_zone(zone).to_date
-    day = ->(time) { time.in_time_zone(zone).to_date.then { { today => "today", today - 1 => "yesterday" }.fetch(it) { it.strftime("%B %-d") } } }
+    day = ->(time) { time.in_time_zone(zone).to_date.then { { today => "today", today - 1 => "yesterday" }.fetch(it) { l(it, format: :month_day) } } }
 
-    [ "Added #{subscription.created_at.in_time_zone(zone).strftime("%B %-d")}", ("last used #{day.(subscription.last_used_at)}" if subscription.last_used_at) ].compact.join(" · ")
+    [ "Added #{l(subscription.created_at.in_time_zone(zone), format: :month_day)}", ("last used #{day.(subscription.last_used_at)}" if subscription.last_used_at) ].compact.join(" · ")
   end
 end

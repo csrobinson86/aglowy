@@ -7,8 +7,8 @@ module CalendarsHelper
   # "Tue 17" for the eye, "Today · Tuesday, November 17" for a screen reader; on a phone, where the days are a list, the
   # whole date shows (docs/design/calendar.md, On a phone).
   def calendar_day_heading(day, today:)
-    shown = safe_join([ day.strftime("%a "), tag.span(day.day, class: "calendar-day__number") ])
-    whole = [ ("Today" if day == today), day.strftime("%A, %B %-d") ].compact.join(" · ")
+    shown = safe_join([ "#{l(day, format: :short_weekday)} ", tag.span(day.day, class: "calendar-day__number") ])
+    whole = [ ("Today" if day == today), l(day, format: :weekday_month_day) ].compact.join(" · ")
     safe_join([ tag.span(shown, class: "d-none d-md-inline", aria: { hidden: true }), tag.span(whole, class: "calendar-day__whole") ])
   end
 
@@ -18,11 +18,11 @@ module CalendarsHelper
   end
 
   def calendar_time(time)
-    time.strftime("%-l:%M %p")
+    l(time, format: :clock_with_meridiem)
   end
 
   # An all-day event's days: "Sat 28", or "Tue 17 – Sun 22".
   def calendar_days(dates)
-    [ dates.first, dates.last ].uniq.map { it.strftime("%a %-d") }.join(" – ")
+    [ dates.first, dates.last ].uniq.map { l(it, format: :short_weekday_day) }.join(" – ")
   end
 end

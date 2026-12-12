@@ -53,7 +53,7 @@ module Household::Event::Schedulable
     [ [ "Doesn't repeat", "once" ] ].tap do |choices|
       next unless starts_on
 
-      weekday = starts_on.strftime("%A")
+      weekday = I18n.l(starts_on, format: :weekday)
       choices << [ "Weekly on #{weekday}", "weekly" ]
       choices << [ "Monthly on the #{FamilyStudy::ORDINALS[rules.week_of_month_for(starts_on) - 1]} #{weekday}", "monthly" ]
       choices << [ "Monthly on the last #{weekday}", "monthly_last" ] if rules.last_week_of_month?(starts_on)

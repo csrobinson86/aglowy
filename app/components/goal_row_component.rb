@@ -26,7 +26,7 @@ class GoalRowComponent < ApplicationComponent
     elsif goal.completed?
       "Completed #{short_date(goal.completion.created_at)}"
     else
-      "Target #{goal.target_on.strftime("%b %-d, %Y")}"
+      "Target #{l(goal.target_on, format: :short_month_day_year)}"
     end
   end
 
@@ -56,7 +56,7 @@ class GoalRowComponent < ApplicationComponent
   private
     def next_step_text(step)
       names = step.assignments.map { it.user.name }.to_sentence.presence
-      due = "due #{step.due_on.strftime("%b %-d")}" if step.due_on
+      due = "due #{l(step.due_on, format: :short_month_day)}" if step.due_on
       [ "Next: #{step.title}", names, due ].compact.join(" · ")
     end
 
@@ -64,6 +64,6 @@ class GoalRowComponent < ApplicationComponent
     def short_date(time)
       zone = goal.time_zone
       date = time.in_time_zone(zone).to_date
-      date.strftime(date.year == Time.current.in_time_zone(zone).year ? "%b %-d" : "%b %-d, %Y")
+      l(date, format: date.year == Time.current.in_time_zone(zone).year ? :short_month_day : :short_month_day_year)
     end
 end

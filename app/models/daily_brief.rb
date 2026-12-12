@@ -170,7 +170,7 @@ class DailyBrief < ApplicationRecord
   # with none, the parts from the plan. Nothing links it back, so it stays when the brief is purged; keeping it twice
   # makes two.
   def keep_as_note
-    user.personal_notes.new(title: "Daily brief · #{on.strftime("%A, %B %-d")}", body: note_html).tap do |note|
+    user.personal_notes.new(title: "Daily brief · #{I18n.l(on, format: :weekday_month_day)}", body: note_html).tap do |note|
       note.link_scriptures
       note.save!
     end

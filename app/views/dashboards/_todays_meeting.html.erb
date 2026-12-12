@@ -8,7 +8,7 @@
     </span>
     <div class="flex-auto min-width-0">
       <%= render(Primer::Beta::Heading.new(tag: :h2, font_size: 3)) { "Today's meeting" } %>
-      <p class="text-bold mb-1"><%= meeting.title %> · <%= meeting.starts_at.strftime("%-l:%M %p") %></p>
+      <p class="text-bold mb-1"><%= meeting.title %> · <%= l(meeting.starts_at, format: :clock_with_meridiem) %></p>
       <% if meeting_helper %>
         <p class="color-fg-muted mb-0">Listen for things and draw what you see, one part at a time.</p>
       <% else %>

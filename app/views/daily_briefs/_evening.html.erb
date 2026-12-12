@@ -24,7 +24,7 @@
       <p class="color-fg-muted">
         Think them over, or take them to Jehovah in prayer. Aglowy doesn't ask for your answers and saves nothing here.
       </p>
-      <%= render(Primer::Beta::Button.new(tag: :a, href: new_household_personal_note_path(title: brief.on.strftime("%A, %B %-d")))) { "Write a note about today" } %>
+      <%= render(Primer::Beta::Button.new(tag: :a, href: new_household_personal_note_path(title: l(brief.on, format: :weekday_month_day)))) { "Write a note about today" } %>
     <% else %>
       <p class="mt-2 mb-0 color-fg-muted">They open here at <%= evening_opens_at %>.</p>
     <% end %>

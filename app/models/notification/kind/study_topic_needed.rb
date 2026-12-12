@@ -13,15 +13,15 @@ class Notification::Kind::StudyTopicNeeded < Notification::Kind
   end
 
   def title
-    "#{subject.local_scheduled_at.strftime("%A")}'s family study has no topic yet"
+    "#{I18n.l(subject.local_scheduled_at, format: :weekday)}'s family study has no topic yet"
   end
 
   def email_subject
-    "#{subject.local_scheduled_at.strftime("%A")}'s family study needs a topic"
+    "#{I18n.l(subject.local_scheduled_at, format: :weekday)}'s family study needs a topic"
   end
 
   def body
-    "Choose a topic, or draft one with AI, before #{subject.local_scheduled_at.strftime("%A, %B %-d")}."
+    "Choose a topic, or draft one with AI, before #{I18n.l(subject.local_scheduled_at, format: :weekday_month_day)}."
   end
 
   def target_path

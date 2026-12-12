@@ -1,7 +1,7 @@
 # Quiet hours (frame settings-notifications.png): From and Until, every half hour of the day, then Save.
 class Settings::QuietHoursForm < ApplicationForm
   # "21:00" => "9:00 PM".
-  TIMES = (0...48).map { Time.utc(2000, 1, 1) + it * 30.minutes }.to_h { [ it.strftime("%H:%M"), it.strftime("%-l:%M %p") ] }.freeze
+  TIMES = (0...48).map { Time.utc(2000, 1, 1) + it * 30.minutes }.to_h { [ it.strftime("%H:%M"), I18n.l(it, format: :clock_with_meridiem) ] }.freeze
 
   form do |f|
     f.group(layout: :horizontal) do |group|

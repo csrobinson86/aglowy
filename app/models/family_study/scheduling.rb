@@ -101,7 +101,7 @@ class FamilyStudy::Scheduling
     end
 
     def weekday
-      starts_on.strftime("%A")
+      I18n.l(starts_on, format: :weekday)
     end
 
     def week_of_month

@@ -45,7 +45,7 @@ module GoalsHelper
   # The goal's facts on one muted line under its title on a phone (docs/design/phone.md, A goal), after the audience's
   # Octicon: "Private · Milestone · Target Dec 31, 2026", or "Milestone · Target Dec 31, 2026 · Set by Maria".
   def goal_meta_line(goal)
-    [ goal_audience(goal)&.last, "Milestone", "Target #{goal.target_on.strftime("%b %-d, %Y")}", ("Set by #{goal.set_by.name}" if goal.family?) ].compact.join(" · ")
+    [ goal_audience(goal)&.last, "Milestone", "Target #{l(goal.target_on, format: :short_month_day_year)}", ("Set by #{goal.set_by.name}" if goal.family?) ].compact.join(" · ")
   end
 
   # A personal goal's pages select My goals in the sidebar, not Family goals.
@@ -58,6 +58,6 @@ module GoalsHelper
     def goal_long_date(goal, time)
       zone = goal.time_zone
       date = time.in_time_zone(zone).to_date
-      date.strftime(date.year == Time.current.in_time_zone(zone).year ? "%B %-d" : "%B %-d, %Y")
+      l(date, format: date.year == Time.current.in_time_zone(zone).year ? :month_day : :month_day_year)
     end
 end

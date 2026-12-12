@@ -39,7 +39,7 @@
     <% end %>
     <% subhead.with_description do %>
       <%# A personal goal is always set by its owner, so it doesn't say so. %>
-      <span class="d-none d-md-inline"><%= [ "Target #{@goal.target_on.strftime("%B %-d, %Y")}", ("Set by #{@goal.set_by.name}" if @goal.family?) ].compact.join(" · ") %></span>
+      <span class="d-none d-md-inline"><%= [ "Target #{l(@goal.target_on, format: :month_day_year)}", ("Set by #{@goal.set_by.name}" if @goal.family?) ].compact.join(" · ") %></span>
       <span id="goal-meta" class="d-md-none">
         <% if audience_icon %><%= render(Primer::Beta::Octicon.new(audience_icon, mr: 1)) %><% end %><%= goal_meta_line(@goal) %>
       </span>

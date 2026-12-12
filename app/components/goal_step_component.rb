@@ -134,7 +134,7 @@ class GoalStepComponent < ApplicationComponent
   # "Everyone · Due Feb 15", "Eli · Done by Eli · Jan 18", "Eli and Sofia · Eli done · waiting on Sofia · Due Feb 28".
   # A personal goal's steps are only ever the owner's, so they say no one: "Due Feb 15", "Done · Jan 18".
   def meta_text
-    [ (for_text if goal.family?), *status, ("Due #{step.due_on.strftime("%b %-d")}" if step.due_on && !done?) ].compact.join(" · ")
+    [ (for_text if goal.family?), *status, ("Due #{l(step.due_on, format: :short_month_day)}" if step.due_on && !done?) ].compact.join(" · ")
   end
 
   # The phone's one muted line: "Done Nov 18", "Due Dec 18". A family goal's start with who it's for, by first name:
@@ -177,7 +177,7 @@ class GoalStepComponent < ApplicationComponent
         ticked, waiting = step.done_and_waiting
         "#{first_names(ticked)} done, waiting on #{first_names(waiting)}"
       elsif step.due_on
-        "due #{step.due_on.strftime("%b %-d")}"
+        "due #{l(step.due_on, format: :short_month_day)}"
       end
     end
 
@@ -201,6 +201,6 @@ class GoalStepComponent < ApplicationComponent
 
     # "Dec 12", in the goal's time zone.
     def short_date(time)
-      time.in_time_zone(goal.time_zone).strftime("%b %-d")
+      l(time.in_time_zone(goal.time_zone), format: :short_month_day)
     end
 end

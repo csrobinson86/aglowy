@@ -25,7 +25,7 @@
           <%= render(Primer::Beta::Heading.new(tag: :h2, font_size: 4)) { "#{progress.done_count} of #{pluralize(progress.steps_count, "step")} done" } %>
           <span class="color-fg-muted ml-auto">
             <%= [ progress.all_done? ? "Every step is done" : "#{progress.remaining_count} to go",
-                  ("next due #{progress.next_due_on.strftime("%b %-d")}" if progress.next_due_on) ].compact.join(" · ") %>
+                  ("next due #{l(progress.next_due_on, format: :short_month_day)}" if progress.next_due_on) ].compact.join(" · ") %>
           </span>
         <% end %>
       </div>
@@ -58,7 +58,7 @@
       <% end %>
       <% if (next_step = progress.next_due_step) %>
         <p class="goal-progress-card__next color-fg-muted mt-2 mb-0 wb-break-word">
-          Next: <span class="color-fg-default"><%= next_step.title %></span> · due <%= next_step.due_on.strftime("%b %-d") %>
+          Next: <span class="color-fg-default"><%= next_step.title %></span> · due <%= l(next_step.due_on, format: :short_month_day) %>
         </p>
       <% end %>
       <% if people.any? %>

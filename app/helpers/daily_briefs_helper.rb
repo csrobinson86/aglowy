@@ -21,7 +21,7 @@ module DailyBriefsHelper
 
   # "6:00 PM", when the evening questions open in the person's zone.
   def evening_opens_at
-    Time.current.change(hour: DailyBrief::EVENING_OPENS_AT).strftime("%-l:%M %p")
+    l(Time.current.change(hour: DailyBrief::EVENING_OPENS_AT), format: :clock_with_meridiem)
   end
 
   # The section an evening question looks back on, by its name in the brief: the quality's own name, the appreciation

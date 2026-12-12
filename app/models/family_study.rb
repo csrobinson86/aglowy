@@ -128,7 +128,7 @@ class FamilyStudy < ApplicationRecord
     end
 
     def weekday
-      starts_on.strftime("%A")
+      I18n.l(starts_on, format: :weekday)
     end
 
     # insert_all skips callbacks, so the UUIDv7 id is set here; timestamps too, so they follow the app's clock.
