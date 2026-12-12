@@ -374,6 +374,15 @@ class PersonalNoteTest < ActiveSupport::TestCase
     end
   end
 
+  test "plain_text is the body as one squished line, read once" do
+    note = personal_notes(:head_daniel)
+    note.body = "<p>Head of gold,\n   chest of silver.</p><p>Read Daniel 2</p>"
+
+    assert_equal "Head of gold, chest of silver. Read Daniel 2", note.plain_text
+    assert_same note.plain_text, note.plain_text
+    assert_equal "", PersonalNote.new.plain_text
+  end
+
   test "database: a note needs a person" do
     assert_raises(ActiveRecord::NotNullViolation) do
       PersonalNote.insert!({ user_id: nil, title: "No one's" })

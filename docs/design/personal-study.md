@@ -133,7 +133,7 @@ Under `/:household_id` for the household layout. The data is always found throug
 
 | What | Route | Frame |
 | --- | --- | --- |
-| Studies and collections | `GET /:household_id/personal_studies` (`?collection=`, `?tag=`, `?q=`) | `personal-studies.png` |
+| Studies and collections | `GET /:household_id/personal_studies` (`?collection=`, `?tag=`, `?q=`, `?page=`) | `personal-studies.png` |
 | New study | `POST /:household_id/personal_studies` (title, optional collection, optional first question) | |
 | A study | `GET /:household_id/personal_studies/:id` | `personal-study.png` |
 | Rename, move | `PATCH /:household_id/personal_studies/:id` | |
@@ -146,6 +146,8 @@ Under `/:household_id` for the household layout. The data is always found throug
 | Edit the study's note in place | `GET …/personal_studies/:id/note/edit` and `PATCH …/personal_studies/:id/note`, in the panel's Turbo Frame | `personal-study-note-editing.png` |
 | Tags | `docs/design/tags.md` | |
 | On a phone | the same page, with Conversation, Note and Sources tabs; its header and pages used follow `docs/design/phone.md` (A personal study) | `docs/design/phone/phone-personal-study.png` |
+
+**The list pages (Casey, 12 Dec):** 50 studies a page, newest first, with "Newer studies" and "Older studies" under them (`Page`, as Bookmarks). Their links keep the collection, tag and search. The sidebar's counts stay full totals, and a page past the end goes to the last page with studies.
 
 ### The study page
 

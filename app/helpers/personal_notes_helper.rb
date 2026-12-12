@@ -13,6 +13,6 @@ module PersonalNotesHelper
     today = Current.household.today
     edited_on = personal_note.updated_at.in_time_zone(Current.household.time_zone).to_date
     date = edited_on == today ? "today" : edited_on.strftime(edited_on.year == today.year ? "%b %-d" : "%b %-d, %Y")
-    [ personal_note.collection&.name, date, personal_note.body.to_plain_text.squish.truncate(160) ].compact_blank.join(" · ")
+    [ personal_note.collection&.name, date, personal_note.plain_text.truncate(160) ].compact_blank.join(" · ")
   end
 end

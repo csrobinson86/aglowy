@@ -773,9 +773,90 @@ class PersonalNotesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  # Paging (docs/design/notes.md, The list).
+  test "index: 50 notes a page, newest first, with Older notes and Newer notes" do
+    make_notes(51)
+    sign_in identities(:eli)
+
+    get household_personal_notes_path(household_id: @home)
+    assert_select "main .note-card", count: 50
+    assert_select "main .personal-notes__row", count: 50
+    assert_select "main .note-card", text: /Note 51/, count: 0
+    assert_select "a[href=?]", household_personal_notes_path(household_id: @home, page: 2), text: "Older notes"
+    assert_select "a", text: "Newer notes", count: 0
+
+    get household_personal_notes_path(household_id: @home, page: 2)
+    assert_select "main .note-card", count: 1
+    assert_select "main .note-card", text: /Note 51/
+    assert_select "main .personal-notes__row", count: 1
+    assert_select "a[href=?]", household_personal_notes_path(household_id: @home, page: 1), text: "Newer notes"
+    assert_select "a", text: "Older notes", count: 0
+  end
+
+  test "index: pinned notes are on the first page only, above its 50" do
+    make_notes(52).last.pin_to_top
+    sign_in identities(:eli)
+
+    get household_personal_notes_path(household_id: @home)
+    assert_select "#pinned-notes"
+    assert_select "section[aria-labelledby=pinned-notes] .note-card", count: 1
+    assert_select "section[aria-labelledby=all-notes] .note-card", count: 50
+
+    get household_personal_notes_path(household_id: @home, page: 2)
+    assert_select "#pinned-notes", count: 0
+    assert_select "main .note-card", count: 1
+  end
+
+  test "index: Older notes keeps the collection, tag, color and search, and page 2 is still filtered" do
+    eli = users(:eli)
+    collection = eli.collections.create!(name: "Talks", used_in: "notes", position: 1)
+    (make_notes(51, collection:, color: "green") << eli.personal_notes.create!(title: "Shopping list", collection:, color: "green")).each do
+      it.tag_with("talk", by: eli)
+    end
+    filters = { collection: collection.id, tag: "talk", color: "green", q: "Note" }
+    sign_in identities(:eli)
+
+    get household_personal_notes_path(household_id: @home, **filters)
+    assert_select "main .note-card", count: 50
+    assert_select "main .note-card", text: /Shopping list/, count: 0
+    assert_select "a[href=?]", household_personal_notes_path(household_id: @home, **filters, page: 2), text: "Older notes"
+
+    get household_personal_notes_path(household_id: @home, **filters, page: 2)
+    assert_select "main .note-card", count: 1
+    assert_select "main .note-card", text: /Note 51/
+    assert_select "a[href=?]", household_personal_notes_path(household_id: @home, **filters, page: 1), text: "Newer notes"
+  end
+
+  # Deleting or pinning the last note on a later page leaves that page past the end.
+  test "index: a page past the last one goes to the last page that has notes, keeping the filters" do
+    make_notes(51)
+    sign_in identities(:eli)
+
+    get household_personal_notes_path(household_id: @home, q: "Note", page: 3)
+    assert_redirected_to household_personal_notes_path(household_id: @home, q: "Note", page: 2)
+
+    users(:eli).personal_notes.recent_first.last.pin_to_top
+    get household_personal_notes_path(household_id: @home, page: 2)
+    assert_redirected_to household_personal_notes_path(household_id: @home)
+  end
+
+  test "index: 50 notes fit on one page, with no Newer or Older" do
+    make_notes(50)
+    sign_in identities(:eli)
+
+    get household_personal_notes_path(household_id: @home)
+    assert_select "main .note-card", count: 50
+    assert_select "a", text: /Newer notes|Older notes/, count: 0
+  end
+
   private
 
   def base(note)
     note.reload.updated_at.utc.iso8601(6)
+  end
+
+  # "Note 1" is the newest, a minute apart.
+  def make_notes(count, user: users(:eli), **attributes)
+    Array.new(count) { user.personal_notes.create!(title: "Note #{it + 1}", updated_at: (it + 1).minutes.ago, **attributes) }
   end
 end

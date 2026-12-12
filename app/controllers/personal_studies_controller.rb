@@ -8,14 +8,21 @@ class PersonalStudiesController < ApplicationController
 
   before_action :set_personal_study, only: %i[ show update destroy ]
 
+  PAGE_SIZE = 50
+
   # ?collection= and ?tag= narrow the list, and ?q= searches titles, collection names and tag names. A collection
-  # that isn't one of the person's for studies, like an unknown tag, filters the list to nothing.
+  # that isn't one of the person's for studies, like an unknown tag, filters the list to nothing. 50 a page, newest first
+  # (docs/design/personal-study.md, Pages and routes).
   def index
     authorize PersonalStudy
     @collections = Current.user.collections.for_studies.with_personal_studies_count.positioned
     @tags = Current.user.tags.with_taggings_count.order(:name)
-    @personal_studies = tagged(searched(in_collection(Current.user.personal_studies, @collections))).preloaded.recent_first
+    @filters = { collection: @collection_id, tag: @tag_name, q: @query }.compact
     @total_count = Current.user.personal_studies.count
+    studies = tagged(searched(in_collection(Current.user.personal_studies, @collections))).preloaded.recent_first
+    @page = Page.new(studies, number: params[:page], size: PAGE_SIZE)
+    # Deleting the last study on a later page leaves a page that's now empty: show the last one with studies.
+    redirect_to household_personal_studies_path(**@filters, page: (@page.last_number if @page.last_number > 1)) if @page.past_the_end?
   end
 
   def new

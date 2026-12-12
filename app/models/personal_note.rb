@@ -102,6 +102,11 @@ class PersonalNote < ApplicationRecord
     end || false
   end
 
+  # The body as one line of plain text, read once per record: the list's card and its phone row both preview it.
+  def plain_text
+    @plain_text ||= body.to_plain_text.squish
+  end
+
   # The scriptures linked in the body, in order and once each, for "Scriptures in this note". Read from the
   # decrypted body, never the database (Traps).
   def scripture_references

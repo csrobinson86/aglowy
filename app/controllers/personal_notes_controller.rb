@@ -8,18 +8,25 @@ class PersonalNotesController < ApplicationController
 
   before_action :set_personal_note, only: %i[ show edit update destroy ]
 
+  PAGE_SIZE = 50
+
   # ?collection=, ?tag= and ?color= narrow the list, and ?q= searches titles, collection names and tag names. A
   # collection that isn't one of the person's for notes, like an unknown tag, filters the list to nothing; a color
-  # that isn't on the filter is ignored. Pinned notes come first, under Pinned, and the filters narrow them too.
+  # that isn't on the filter is ignored. Pinned notes come first, under Pinned, on the first page only, and the filters
+  # narrow them too. The rest are 50 a page, newest first (docs/design/notes.md, The list).
   def index
     authorize PersonalNote
     @collections = Current.user.collections.for_notes.with_personal_notes_count.positioned
     @tags = Current.user.tags.with_taggings_count.order(:name)
     @color = params[:color].presence_in(PersonalNote::FILTER_COLORS)
     notes = tagged(of_color(searched(in_collection(Current.user.personal_notes, @collections)))).preloaded
-    @pinned_notes = notes.pinned.load
-    @personal_notes = notes.unpinned.recent_first.load
+    @filters = { collection: @collection_id, tag: @tag_name, color: @color, q: @query }.compact
     @total_count = Current.user.personal_notes.count
+    @page = Page.new(notes.unpinned.recent_first, number: params[:page], size: PAGE_SIZE)
+    # Deleting or pinning the last note on a later page leaves a page that's now empty: show the last one with notes.
+    return redirect_to household_personal_notes_path(**@filters, page: (@page.last_number if @page.last_number > 1)) if @page.past_the_end?
+
+    @pinned_notes = @page.previous? ? [] : notes.pinned.load
   end
 
   # ?title= fills the title, as the daily brief's "Write a note about today" does with the date. Nothing is saved until

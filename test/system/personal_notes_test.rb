@@ -438,6 +438,24 @@ class PersonalNotesTest < ApplicationSystemTestCase
     assert_equal "Daniel 2, tagged", note.reload.title
   end
 
+  test "more than 50 notes: Older notes, then Newer notes" do
+    51.times { users(:head).personal_notes.create!(title: "Paging note #{it + 1}", updated_at: (it + 1).days.ago) }
+    visit household_personal_notes_url(household_id: households(:home))
+
+    assert_text "Paging note 1"
+    assert_no_text "Paging note 51"
+    click_link "Older notes"
+
+    assert_text "Paging note 51"
+    assert_no_link "Older notes"
+    assert_accessible
+    capture_screens("notes-older")
+
+    click_link "Newer notes"
+    assert_text "Paging note 1"
+    assert_no_text "Paging note 51"
+  end
+
   test "an empty Notes page" do
     sign_in identities(:eli)
     visit household_personal_notes_url(household_id: households(:home))

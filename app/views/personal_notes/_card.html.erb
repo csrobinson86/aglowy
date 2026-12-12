@@ -16,7 +16,7 @@
       <% end %>
     <% end %>
   </div>
-  <% if (preview = personal_note.body.to_plain_text.squish.truncate(240)).present? %>
+  <% if (preview = personal_note.plain_text.truncate(240)).present? %>
     <p class="note-card__preview"><%= preview %></p>
   <% end %>
   <div class="note-card__tags"><%= render "tags/labels", taggable: personal_note %></div>

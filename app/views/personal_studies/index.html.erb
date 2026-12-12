@@ -51,11 +51,22 @@
       <%= render "tags/filter", name: @tag_name, clear_path: household_personal_studies_path(collection: @collection_id, q: @query) %>
     <% end %>
 
-    <% if @personal_studies.any? %>
+    <%# 50 a page, newest first, with Newer and Older under them (docs/design/personal-study.md, Pages and routes). %>
+    <% if @page.records.any? %>
       <%= render Primer::Beta::BorderBox.new do |box| %>
-        <% @personal_studies.each do |personal_study| %>
+        <% @page.records.each do |personal_study| %>
           <% box.with_row { render "personal_studies/row", personal_study: } %>
         <% end %>
+      <% end %>
+      <% if @page.previous? || @page.next? %>
+        <div class="d-flex flex-justify-between mt-3">
+          <% if @page.previous? %>
+            <%= render(Primer::Beta::Button.new(tag: :a, href: household_personal_studies_path(**@filters, page: @page.number - 1))) { "Newer studies" } %>
+          <% end %>
+          <% if @page.next? %>
+            <%= render(Primer::Beta::Button.new(tag: :a, href: household_personal_studies_path(**@filters, page: @page.number + 1), ml: :auto)) { "Older studies" } %>
+          <% end %>
+        </div>
       <% end %>
     <% elsif @total_count.zero? %>
       <%= render(Primer::Beta::Blankslate.new(border: true)) do |blankslate| %>

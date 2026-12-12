@@ -405,4 +405,67 @@ class PersonalStudiesControllerTest < ActionDispatch::IntegrationTest
     delete household_personal_study_tagging_path(household_id: @home, personal_study_id: @study, id: tags(:head_ministry)), as: :turbo_stream
     assert_empty @study.tags.reload
   end
+
+  # Paging (docs/design/personal-study.md, Pages and routes).
+  test "index: 50 studies a page, newest first, with Older studies and Newer studies" do
+    make_studies(51)
+    sign_in identities(:eli)
+
+    get household_personal_studies_path(household_id: @home)
+    assert_select "main .Box-row", count: 50
+    assert_select "main .Box-row", text: /Study 51/, count: 0
+    assert_select "a[href=?]", household_personal_studies_path(household_id: @home, page: 2), text: "Older studies"
+    assert_select "a", text: "Newer studies", count: 0
+
+    get household_personal_studies_path(household_id: @home, page: 2)
+    assert_select "main .Box-row", count: 1
+    assert_select "main .Box-row", text: /Study 51/
+    assert_select "a[href=?]", household_personal_studies_path(household_id: @home, page: 1), text: "Newer studies"
+    assert_select "a", text: "Older studies", count: 0
+  end
+
+  test "index: Older studies keeps the collection, tag and search, and page 2 is still filtered" do
+    eli = users(:eli)
+    collection = eli.collections.create!(name: "Talks", used_in: "studies", position: 1)
+    (make_studies(51, collection:) << eli.personal_studies.create!(title: "Shopping list", collection:)).each { it.tag_with("talk", by: eli) }
+    filters = { collection: collection.id, tag: "talk", q: "Study" }
+    sign_in identities(:eli)
+
+    get household_personal_studies_path(household_id: @home, **filters)
+    assert_select "main .Box-row", count: 50
+    assert_select "main .Box-row", text: /Shopping list/, count: 0
+    assert_select "a[href=?]", household_personal_studies_path(household_id: @home, **filters, page: 2), text: "Older studies"
+
+    get household_personal_studies_path(household_id: @home, **filters, page: 2)
+    assert_select "main .Box-row", count: 1
+    assert_select "main .Box-row", text: /Study 51/
+    assert_select "a[href=?]", household_personal_studies_path(household_id: @home, **filters, page: 1), text: "Newer studies"
+  end
+
+  test "index: a page past the last one goes to the last page that has studies, keeping the filters" do
+    make_studies(51)
+    sign_in identities(:eli)
+
+    get household_personal_studies_path(household_id: @home, q: "Study", page: 3)
+    assert_redirected_to household_personal_studies_path(household_id: @home, q: "Study", page: 2)
+
+    users(:eli).personal_studies.recent_first.last.destroy!
+    get household_personal_studies_path(household_id: @home, page: 2)
+    assert_redirected_to household_personal_studies_path(household_id: @home)
+  end
+
+  test "index: 50 studies fit on one page, with no Newer or Older" do
+    make_studies(50)
+    sign_in identities(:eli)
+
+    get household_personal_studies_path(household_id: @home)
+    assert_select "main .Box-row", count: 50
+    assert_select "a", text: /Newer studies|Older studies/, count: 0
+  end
+
+  private
+    # "Study 1" is the newest, a minute apart.
+    def make_studies(count, **attributes)
+      Array.new(count) { users(:eli).personal_studies.create!(title: "Study #{it + 1}", updated_at: (it + 1).minutes.ago, **attributes) }
+    end
 end
