@@ -341,6 +341,45 @@ class DailyBriefTest < ActiveSupport::TestCase
     assert_predicate brief.writings.last, :failed?
   end
 
+  test "latest_writing is the newest of any status, and nil with none" do
+    brief = @plan.prepare_brief
+    assert_nil brief.latest_writing
+
+    daily_brief_writing(brief, status: "written", result: { "thread" => "First." })
+    failed = travel(1.minute) { daily_brief_writing(brief, status: "failed") }
+
+    assert_equal failed, brief.reload.latest_writing
+  end
+
+  test "today? is true for the brief's own date and false for the next day" do
+    brief = @plan.prepare_brief
+
+    assert brief.today?(Date.new(2026, 11, 17))
+    assert_not brief.today?(Date.new(2026, 11, 18))
+  end
+
+  # For the children (docs/design/daily-brief.md, For the children, and sharing): the page and Keep in Notes read it.
+  test "children_section is the newest written writing's box when children is on and the checks left something in it" do
+    brief = @plan.prepare_brief
+    assert_nil brief.children_section, "no written writing"
+
+    daily_brief_writing(brief, status: "written", result: { "children" => { "ask" => "What's hard about waiting?", "today" => "" } })
+    travel(1.minute) { daily_brief_writing(brief, status: "failed") }
+
+    assert_equal({ "ask" => "What's hard about waiting?" }, brief.reload.children_section, "a failed writing after a written one")
+  end
+
+  test "children_section is nil when children is off in the brief's copy of the plan, or the checks left both fields empty" do
+    brief = @plan.prepare_brief
+    writing = daily_brief_writing(brief, status: "written", result: { "children" => { "ask" => "Ask.", "today" => "Today." } })
+
+    brief.plan["sections"] -= [ "children" ]
+    assert_nil brief.children_section, "children off"
+
+    writing.update!(result: { "children" => { "ask" => "", "today" => "" } })
+    assert_nil brief.reload.children_section, "both empty"
+  end
+
   # Sharing today's thought with the household (docs/design/daily-brief.md, For the children, and sharing; Trap 8).
   test "share_with shares into a household the owner is active in, once, and stop_sharing_with ends it there only" do
     brief = @plan.prepare_brief
