@@ -131,7 +131,7 @@ Under `/:household_id` for the household layout. Always found through `Current.u
 
 | What | Route | Frame |
 | --- | --- | --- |
-| Notes | `GET /:household_id/notes` (`PersonalNotesController#index`; `?collection=`, `?tag=`, `?color=`, `?q=`) | `notes.png` |
+| Notes | `GET /:household_id/notes` (`PersonalNotesController#index`; `?collection=`, `?tag=`, `?color=`, `?q=`, `?page=`) | `notes.png` |
 | New note | `GET /:household_id/notes/new`, `POST /:household_id/notes` | |
 | A note | `GET /:household_id/notes/:id`: the read view | `note-read.png`, `note-read-from-study.png` |
 | Edit a note | `GET /:household_id/notes/:id/edit`: the form | `note-editing.png` (`note.png` before 19 Nov) |
@@ -151,6 +151,7 @@ Under `/:household_id` for the household layout. Always found through `Current.u
   - "Pinned", then "All notes", as a grid of cards
   - each card: the color, the title linking to the note, a three-line preview of the body as plain text, tags, and "Collection · N scriptures · date"
   - pinned cards carry an Unpin button (`aria-pressed="true"`)
+- **Paging (Casey, 12 Dec):** "All notes" is 50 a page, newest first, with "Newer notes" and "Older notes" under it (`Page`, as Bookmarks). Their links keep the collection, tag, color and search. Pinned notes show only on the first page. The sidebar's counts stay full totals. A page past the end, as one is after its last note is deleted or pinned, goes to the last page with notes.
 - **Empty state:** "No notes yet. Write one to come back to." with "New note".
 
 ### A note
@@ -194,6 +195,7 @@ A study has one note, made by its first "Save to note" or by "Start a note" on t
 - Owner, another member (404), a non-member (404)
 - Editing: saved; Cancel; a stale save refused (changed in another tab, or an answer saved to a study's note meanwhile)
 - No notes; notes in every color; pinned and not; in a shared collection, a notes-only one and none; with tags
+- More than 50 notes: two pages, Pinned on the first only, filters kept from page to page
 - Filters: collection, tag, color, search (title, collection, tag; not body)
 - Home with and without pinned notes, with more than 5 pinned
 - Desktop and phone; light and dark
