@@ -33,7 +33,7 @@ class Ai::Purpose::ListeningGame < Ai::Purpose
   # The week's dates and its program's address on wol.jw.org, which Aglowy builds but never requests (Trap 1).
   def sent_text(week_of)
     [ "The midweek meeting's week: #{week_of.strftime("%A, %B %-d, %Y")} to #{(week_of + 6).strftime("%A, %B %-d, %Y")}",
-      "The week's program: #{MeetingNote.program_url(week_of)}" ].join("\n")
+      "The week's program: #{MeetingProgram.new(week_of).url}" ].join("\n")
   end
 
   private

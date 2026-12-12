@@ -7,7 +7,7 @@ class DailyBrief::WriteJobTest < ActiveJob::TestCase
     @user = users(:head)
     @user.accept_ai_terms(understood: "1")
     @plan = travel_to(3.days.ago) { DailyBrief::Plan.start(@user, starter: "husband_and_father") }
-    @writing = daily_brief_writing(DailyBrief.for(@user))
+    @writing = daily_brief_writing(@plan.prepare_brief)
   end
 
   test "it writes the writing" do

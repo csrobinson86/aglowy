@@ -107,7 +107,7 @@ It follows the listening game's job rules exactly (`docs/design/listening-game.m
 - **The week** is the Monday of the household's current week, in its time zone (`Household::Meeting#week_of`). Both meetings of that week share it, as their meeting notes do.
 - **The claim** is a `PrepWeek::Preparation`, with the same token, 15-minute takeover and 5-minute request timeout as `ListeningGame::Preparation`. The story may extract the claim into a concern shared with `Household::ListeningGamePreparable`, as long as the listening game's tests still pass unchanged.
 - **The owner** is picked the same way: the person who turned Get ready on, then the heads, then the adults, oldest membership first, who has accepted the AI terms. Nobody has: `:not_allowed`, no claim, no chat. Her page then says "Cards aren't ready yet", and the parent's page says "Cards need a head or adult who has turned on AI features", with a link to where the AI terms are accepted, as the listening game's does. Accepting the AI terms enqueues the week for each of the person's households with Get ready on, from `User#accept_ai_terms`, after the acceptance commits.
-- `household.prepare_meeting_prep(week_of)` makes a chat (`purpose: "meeting_prep"`, the owner as `user`, `household` the household) and calls `Chat#ask_within_purpose` with the week's dates and `MeetingNote.program_url(week_of)`, which shows both meetings' material on wol.jw.org. Aglowy builds that address but never requests it.
+- `household.prepare_meeting_prep(week_of)` makes a chat (`purpose: "meeting_prep"`, the owner as `user`, `household` the household) and calls `Chat#ask_within_purpose` with the week's dates and `MeetingProgram.new(week_of).url`, which shows both meetings' material on wol.jw.org. Aglowy builds that address but never requests it.
 
 ### `Ai::Purpose::MeetingPrep`
 
@@ -232,7 +232,7 @@ end
 
 ## Traps
 
-1. **Never fetch the program.** `MeetingNote.program_url` goes into the AI's question as text. Aglowy never requests it.
+1. **Never fetch the program.** `MeetingProgram#url` goes into the AI's question as text. Aglowy never requests it.
 2. **She sees the cards straight away,** so the AI's mistakes reach her before a parent looks. Keep the instructions strict, keep the checks, and make Change easy to find. Never block the meeting on the job: no cards means "Cards aren't ready yet", and the helper works as before.
 3. **The quality's words and icon are ours.** The AI only picks a key; `QUALITIES` gives the words. A key outside the ten drops the card.
 4. **Card text is untrusted text.** Escape it everywhere, including the parent's page and the dialog.

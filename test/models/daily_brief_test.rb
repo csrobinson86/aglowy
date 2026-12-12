@@ -12,52 +12,48 @@ class DailyBriefTest < ActiveSupport::TestCase
     @plan = travel_to(3.days.ago) { DailyBrief::Plan.start(@user, starter: "husband_and_father") }
   end
 
-  test "for makes one brief a day and returns the same one again" do
+  test "prepare_brief makes one brief a day and returns the same one again" do
     brief = assert_difference -> { DailyBrief.count } do
-      DailyBrief.for(@user)
+      @plan.prepare_brief
     end
 
     assert_equal Date.new(2026, 11, 17), brief.on
     assert_equal @user, brief.user
-    assert_no_difference(-> { DailyBrief.count }) { assert_equal brief, DailyBrief.for(@user) }
+    assert_no_difference(-> { DailyBrief.count }) { assert_equal brief, @plan.prepare_brief }
   end
 
-  test "for makes none for a paused plan, and still finds one already made" do
-    yesterday = DailyBrief.for(@user, on: Date.new(2026, 11, 16))
+  test "prepare_brief makes none for a paused plan, and still finds one already made" do
+    yesterday = @plan.prepare_brief(on: Date.new(2026, 11, 16))
     @plan.pause(reason: "chosen")
 
-    assert_no_difference(-> { DailyBrief.count }) { assert_nil DailyBrief.for(@user) }
-    assert_equal yesterday, DailyBrief.for(@user, on: Date.new(2026, 11, 16))
-  end
-
-  test "for makes none for someone with no plan" do
-    assert_nil DailyBrief.for(users(:spouse))
+    assert_no_difference(-> { DailyBrief.count }) { assert_nil @plan.prepare_brief }
+    assert_equal yesterday, @plan.prepare_brief(on: Date.new(2026, 11, 16))
   end
 
   test "with pause_if_unseen, seven unseen before today and no brief today pause it with unseen and make none" do
     unseen_days(7)
 
-    assert_no_difference(-> { DailyBrief.count }) { assert_nil DailyBrief.for(@user, pause_if_unseen: true) }
+    assert_no_difference(-> { DailyBrief.count }) { assert_nil @plan.prepare_brief(pause_if_unseen: true) }
     assert_equal "unseen", @plan.reload.pausing.reason
   end
 
   test "with pause_if_unseen, today's brief already made is found and never pauses" do
     unseen_days(7)
-    today = DailyBrief.for(@user)
+    today = @plan.prepare_brief
 
-    assert_equal today, DailyBrief.for(@user, pause_if_unseen: true)
+    assert_equal today, @plan.prepare_brief(pause_if_unseen: true)
     assert_not @plan.reload.paused?
   end
 
   test "without pause_if_unseen, seven unseen still make today's brief" do
     unseen_days(7)
 
-    assert DailyBrief.for(@user)
+    assert @plan.prepare_brief
     assert_not @plan.reload.paused?
   end
 
   test "the database refuses a second brief for one person on one day, so two calls at once make one" do
-    DailyBrief.for(@user)
+    @plan.prepare_brief
 
     assert_raises(ActiveRecord::RecordNotUnique) do
       DailyBrief.insert!({ user_id: @user.id, on: Date.new(2026, 11, 17), plan: {} })
@@ -66,7 +62,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "the copy holds the sections, the focus areas and the weekday's row" do
     @plan.update!(sections: %w[ daily_text reading ])
-    brief = DailyBrief.for(@user).reload
+    brief = @plan.prepare_brief.reload
     qualities = @plan.focus_areas.find_by!(kind: "quality")
 
     assert_equal %w[ daily_text reading ], brief.sections
@@ -82,7 +78,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "editing the plan afterwards doesn't change the brief" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     @plan.reload
 
     @plan.update!(sections: %w[ reading ])
@@ -125,7 +121,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "evening_open? from 6:00 PM in the person's zone, for the brief's own day" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     central = ActiveSupport::TimeZone["Central Time (US & Canada)"]
 
     assert_not brief.evening_open?(central.local(2026, 11, 17, 17, 59))
@@ -135,7 +131,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "evening_questions are the newest writing's, only when evening is on in the brief's copy of the plan" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     assert_empty brief.evening_questions, "no writing"
 
     daily_brief_writing(brief, status: "written", result: { "thread" => "A thread", "evening" => [ { "text" => "Where did I wait?", "from" => "quality" } ] })
@@ -146,7 +142,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "mark_seen sets seen_at once" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
 
     brief.mark_seen
     first = brief.reload.seen_at
@@ -158,7 +154,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "mark_seen keeps the first time when two pages opened it at once" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     other_page = DailyBrief.find(brief.id)
     brief.mark_seen
     first = brief.reload.seen_at
@@ -170,7 +166,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "the copy is encrypted" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     raw = DailyBrief.connection.select_value(DailyBrief.where(id: brief.id).select(:plan).to_sql)
 
     assert_not_includes raw, "As a husband"
@@ -206,7 +202,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "briefs go with the person" do
-    DailyBrief.for(@user)
+    @plan.prepare_brief
 
     @user.destroy!
 
@@ -215,7 +211,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "write makes a writing with its own chat and use, and queues the job once" do
     @user.accept_ai_terms(understood: "1")
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
 
     writing = nil
     assert_enqueued_jobs(1, only: DailyBrief::WriteJob) { writing = brief.write(by: @user) }
@@ -229,7 +225,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "a writing the person asks for, first or not, is queued on default: they're watching for it" do
     @user.accept_ai_terms(understood: "1")
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
 
     assert_enqueued_with(job: DailyBrief::WriteJob, queue: "default") { brief.write(by: @user, first: true) }
     brief.writings.sole.update!(status: "written", result: { "thread" => "Kept." })
@@ -238,7 +234,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "write refuses at 3 today in the person's time zone and allows again on a new day" do
     @user.accept_ai_terms(understood: "1")
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     zone = ActiveSupport::TimeZone["Central Time (US & Canada)"]
     travel_to zone.local(2026, 11, 17, 23, 0)
     3.times { Ai::Use.create!(user: @user, purpose: "daily_brief") }
@@ -253,11 +249,11 @@ class DailyBriefTest < ActiveSupport::TestCase
     @user.accept_ai_terms(understood: "1")
     3.times { Ai::Use.create!(user: @user, purpose: "meeting_part") }
 
-    assert_predicate DailyBrief.for(@user).write(by: @user), :persisted?
+    assert_predicate @plan.prepare_brief.write(by: @user), :persisted?
   end
 
   test "write refuses without the AI terms, for a child, and for someone else's brief" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     assert_refused(:not_allowed) { brief.write(by: @user) }
 
     users(:spouse).accept_ai_terms(understood: "1")
@@ -266,7 +262,7 @@ class DailyBriefTest < ActiveSupport::TestCase
     child = users(:child)
     child.accept_ai_terms(understood: "1")
     DailyBrief::Plan.start(child, starter: "basics").update!(started_at: 3.days.ago)
-    assert_refused(:not_allowed) { DailyBrief.for(child).write(by: child) }
+    assert_refused(:not_allowed) { child.daily_brief_plan.prepare_brief.write(by: child) }
 
     @user.accept_ai_terms(understood: "1")
     @user.memberships.update_all(active: false)
@@ -275,7 +271,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "write refuses while one is writing" do
     @user.accept_ai_terms(understood: "1")
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     daily_brief_writing(brief)
 
     assert_refused(:busy) { brief.write(by: @user) }
@@ -283,7 +279,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "write refuses at 6 writings of the brief even when failed ones gave their uses back" do
     @user.accept_ai_terms(understood: "1")
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     6.times { daily_brief_writing(brief, status: "failed").use.destroy! }
     assert_equal 3, @user.ai_uses_left_today("daily_brief")
 
@@ -292,7 +288,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "write refuses :paused for a paused plan" do
     @user.accept_ai_terms(understood: "1")
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     @plan.pause(reason: "chosen")
 
     assert_refused(:paused) { brief.write(by: @user) }
@@ -300,7 +296,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "with first: true, write refuses :written once the brief has a writing of any status" do
     @user.accept_ai_terms(understood: "1")
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     writing = daily_brief_writing(brief, status: "failed")
 
     %w[ failed stopped off_topic written writing ].each do |status|
@@ -313,7 +309,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   # the first to commit and then sees its writing and its use.
   test "two at once make one, and can't both take the last one: the checks and the insert run under the person's lock" do
     @user.accept_ai_terms(understood: "1")
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     2.times { Ai::Use.create!(user: @user, purpose: "daily_brief") }
     queries = []
     subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") { |*, payload| queries << payload[:sql] }
@@ -336,7 +332,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "writing is the newest written one" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     daily_brief_writing(brief, status: "written", result: { "thread" => "First." })
     newest = travel(1.minute) { daily_brief_writing(brief, status: "written", result: { "thread" => "Second." }) }
     travel(2.minutes) { daily_brief_writing(brief, status: "failed") }
@@ -347,7 +343,7 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   # Sharing today's thought with the household (docs/design/daily-brief.md, For the children, and sharing; Trap 8).
   test "share_with shares into a household the owner is active in, once, and stop_sharing_with ends it there only" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
 
     2.times { brief.share_with(households(:home)) }
     brief.share_with(households(:parents))
@@ -363,7 +359,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "shared_with finds a brief only while its owner is active in that household" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     brief.share_with(households(:home))
     assert_equal [ brief ], DailyBrief.shared_with(households(:home)).to_a
     assert_empty DailyBrief.shared_with(households(:parents))
@@ -374,7 +370,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "sharing makes no notification, and stopping a share succeeds with no notifications to withdraw" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
 
     assert_no_difference(-> { Notification.count }) { brief.share_with(households(:home)) }
     assert_difference(-> { DailyBrief::Sharing.count }, -1) { brief.stop_sharing_with(households(:home)) }
@@ -382,7 +378,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "the database refuses a second sharing of one brief with one household" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     brief.share_with(households(:home))
 
     assert_raises(ActiveRecord::RecordNotUnique) do
@@ -392,10 +388,10 @@ class DailyBriefTest < ActiveSupport::TestCase
 
   test "thoughts_shared_with holds today's briefs others shared here, oldest first: not yesterday's, not the viewer's, not one shared elsewhere" do
     DailyBrief::Plan.start(users(:spouse), starter: "wife_and_mother")
-    hannahs = DailyBrief.for(@user)
-    DailyBrief.for(@user, on: Date.new(2026, 11, 16)).share_with(households(:home))
+    hannahs = @plan.prepare_brief
+    @plan.prepare_brief(on: Date.new(2026, 11, 16)).share_with(households(:home))
     # Made a minute earlier but saved second, so only ordering by created_at puts it first.
-    spouses = travel_to(1.minute.ago) { DailyBrief.for(users(:spouse)) }.tap { it.share_with(households(:home)) }
+    spouses = travel_to(1.minute.ago) { users(:spouse).daily_brief_plan.prepare_brief }.tap { it.share_with(households(:home)) }
     hannahs.share_with(households(:parents))
 
     assert_empty DailyBrief.thoughts_shared_with(households(:home), users(:spouse))
@@ -407,7 +403,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "keep_as_note makes the owner's note titled with the brief's date, with the thread and every section" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     written_writing(brief)
 
     note = assert_difference(-> { @user.personal_notes.count }) { brief.keep_as_note }
@@ -428,7 +424,7 @@ class DailyBriefTest < ActiveSupport::TestCase
     goal = @user.goals.create!(set_by: @user, title: "Qualify as a ministerial servant", target_on: Date.new(2027, 6, 30))
     goal.add_step(title: "Ask an elder where I can help")
     @plan.focus_areas.find_by!(position: 2).update!(goal:)
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     written_writing(brief)
 
     assert_includes brief.keep_as_note.body.to_plain_text,
@@ -436,7 +432,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "keep_as_note makes every reference a scripture link" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     written_writing(brief)
 
     references = brief.keep_as_note.reload.scripture_references.map(&:to_s)
@@ -447,7 +443,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "keep_as_note makes a whole chapter in a section's title a scripture link" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     daily_brief_writing(brief, status: "written", result: { "reading" => { "passage" => "Matthew 16", "title" => "<b>Ahead</b>" } })
 
     note = brief.keep_as_note.reload
@@ -457,7 +453,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "keep_as_note escapes AI text holding HTML, so the reply's markup is only ever text" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     daily_brief_writing(brief, status: "written", sources: [ { "url" => "https://www.jw.org/en/x", "title" => "<b>Page</b>" } ],
       result: { "thread" => %(<script>alert("thread")</script> <a href="https://evil.example">Click</a>),
                 "faith" => { "examples" => [ { "name" => "<img src=x onerror=alert(1)>", "lesson" => "<i>Lesson</i>" } ], "for_me" => "<b>Me</b>" } })
@@ -471,7 +467,7 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "keep_as_note with no written writing keeps the parts from the plan" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     daily_brief_writing(brief, status: "failed")
 
     note = brief.keep_as_note
@@ -484,13 +480,13 @@ class DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "keeping the same brief twice makes a second note" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
 
     assert_difference(-> { @user.personal_notes.count }, 2) { 2.times { brief.keep_as_note } }
   end
 
   test "the kept note survives the brief's deletion" do
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
     written_writing(brief)
     note = brief.keep_as_note
 
@@ -505,8 +501,8 @@ class DailyBriefTest < ActiveSupport::TestCase
     @user.accept_ai_terms(understood: "1")
     users(:spouse).accept_ai_terms(understood: "1")
     Ai::Acceptance.create!(user: users(:grandparent), version: Rails.configuration.x.ai.terms_version - 1, understood: "1")
-    written = DailyBrief.for(@user).tap { daily_brief_writing(it, status: "failed") }
-    DailyBrief.for(@user, on: Date.new(2026, 11, 16)).tap { daily_brief_writing(it, status: "written") }
+    written = @plan.prepare_brief.tap { daily_brief_writing(it, status: "failed") }
+    @plan.prepare_brief(on: Date.new(2026, 11, 16)).tap { daily_brief_writing(it, status: "written") }
     without_terms = brief_today(users(:grandparent))
     brief_today(users(:spouse))
 
@@ -525,11 +521,11 @@ class DailyBriefTest < ActiveSupport::TestCase
 
     def brief_today(user)
       travel_to(3.days.ago) { DailyBrief::Plan.start(user, starter: "basics") }
-      DailyBrief.for(user)
+      user.daily_brief_plan.prepare_brief
     end
 
     def unseen_days(count)
-      count.times { |ago| DailyBrief.for(@user, on: Date.new(2026, 11, 16) - ago) }
+      count.times { |ago| @plan.prepare_brief(on: Date.new(2026, 11, 16) - ago) }
     end
 
     # The saved reply's fields and pages (test/fixtures/files/ai/daily_brief.json), as the checks keep them.

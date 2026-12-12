@@ -10,7 +10,7 @@ class DailyBrief::PurgeJobTest < ActiveJob::TestCase
   end
 
   test "a brief 61 days old goes with its writings and their chats; one 59 days old stays; the person's plan stays" do
-    old, recent = [ 61, 59 ].map { |days| travel_to(days.days.ago) { DailyBrief.for(@user) } }
+    old, recent = [ 61, 59 ].map { |days| travel_to(days.days.ago) { @plan.prepare_brief } }
     writings = Array.new(2) { daily_brief_writing(old, status: "written", result: { "thread" => "Old." }) }
     kept = daily_brief_writing(recent, status: "written", result: { "thread" => "Recent." })
 
@@ -29,7 +29,7 @@ class DailyBrief::PurgeJobTest < ActiveJob::TestCase
   end
 
   test "one that raises is reported and the next is still deleted" do
-    briefs = [ 62, 61 ].map { |days| travel_to(days.days.ago) { DailyBrief.for(@user) } }
+    briefs = [ 62, 61 ].map { |days| travel_to(days.days.ago) { @plan.prepare_brief } }
     first, second = briefs.sort_by(&:id)
     # A row with no cascade still pointing at the first one's chat: deleting the chat fails.
     personal_studies(:head_suffering).update_column(:chat_id, daily_brief_writing(first, status: "written", result: { "thread" => "Stuck." }).chat_id)
@@ -41,7 +41,7 @@ class DailyBrief::PurgeJobTest < ActiveJob::TestCase
   end
 
   test "expired is the briefs dated more than 60 days ago" do
-    sixty, sixty_one = [ 60, 61 ].map { |days| travel_to(days.days.ago) { DailyBrief.for(@user) } }
+    sixty, sixty_one = [ 60, 61 ].map { |days| travel_to(days.days.ago) { @plan.prepare_brief } }
 
     assert_equal [ sixty_one ], DailyBrief.expired.to_a
     assert_not_includes DailyBrief.expired, sixty

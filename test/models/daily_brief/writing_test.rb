@@ -19,7 +19,7 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
     @user.accept_ai_terms(understood: "1")
     travel_to Time.utc(2026, 11, 17, 15)
     @plan = travel_to(3.days.ago) { DailyBrief::Plan.start(@user, starter: "husband_and_father") }
-    @brief = DailyBrief.for(@user)
+    @brief = @plan.prepare_brief
     @writing = daily_brief_writing(@brief)
   end
 
@@ -138,7 +138,7 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
   test "a section that's off in the plan is ignored" do
     @plan.update!(sections: %w[ daily_text reading ])
     @brief.destroy!
-    @brief = DailyBrief.for(@user)
+    @brief = @plan.prepare_brief
     @writing = daily_brief_writing(@brief)
 
     write(saved_reply)

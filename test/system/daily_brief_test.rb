@@ -12,7 +12,7 @@ class DailyBriefSystemTest < ApplicationSystemTestCase
     travel_to Time.utc(2026, 11, 17, 15)
     users(:head).update!(time_zone: "Central Time (US & Canada)")
     travel_to(2.days.ago) { DailyBrief::Plan.start(users(:head), starter: "husband_and_father") }
-    @brief = DailyBrief.for(users(:head))
+    @brief = users(:head).daily_brief_plan.prepare_brief
   end
 
   test "open today's brief from the sidebar, with the Daily text link to wol.jw.org for today's date" do

@@ -84,7 +84,7 @@ class DailyBrief::PrepareJobTest < ActiveJob::TestCase
 
   test "seven unseen before today and today's brief already made by Prepare today's brief doesn't pause" do
     unseen_mornings(7)
-    travel_to(central(4)) { DailyBrief.for(@user) }
+    travel_to(central(4)) { @plan.prepare_brief }
 
     travel_to(central(5)) do
       assert_no_difference(-> { DailyBrief.count }) { DailyBrief::PrepareJob.perform_now }
@@ -154,16 +154,15 @@ class DailyBrief::PrepareJobTest < ActiveJob::TestCase
   test "one that raises is reported and the next still gets its brief" do
     users(:spouse).update!(time_zone: "Central Time (US & Canada)")
     other = travel_to(central(9) - 16.days) { DailyBrief::Plan.start(users(:spouse), starter: "basics") }
-    first, second = [ @plan, other ].sort_by(&:id).map(&:user)
-    brief_for = DailyBrief.method(:for)
-    fail_for_first = ->(user, **options) { user == first ? raise("brief failed") : brief_for.call(user, **options) }
+    first, second = [ @plan, other ].sort_by(&:id)
+    first.days.delete_all # Its brief's copy can't find today's row, so making it raises.
 
     travel_to(central(5)) do
-      assert_error_reported { DailyBrief.stub(:for, fail_for_first) { DailyBrief::PrepareJob.perform_now } }
+      assert_error_reported(ActiveRecord::RecordNotFound) { DailyBrief::PrepareJob.perform_now }
     end
 
-    assert_empty first.daily_briefs
-    assert_equal [ Date.new(2026, 11, 17) ], second.daily_briefs.pluck(:on)
+    assert_empty first.user.daily_briefs
+    assert_equal [ Date.new(2026, 11, 17) ], second.user.daily_briefs.pluck(:on)
   end
 
   test "runs every 15 minutes" do
