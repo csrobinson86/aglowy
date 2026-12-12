@@ -1,10 +1,10 @@
 module GoalsHelper
-  # What the viewer may do with a step, for its row and its phone panel (GoalStepComponent): the parts they may tick,
-  # whether they may schedule it, whether it's a goal shared with them to read, and whether to highlight a child's own.
-  def goal_step_arguments(step)
+  # What the viewer may do with a step, for its row and its phone panel (GoalStepComponent::Viewer): the parts they may
+  # tick, whether they may schedule it, whether it's a goal shared with them to read, and whether to highlight a child's own.
+  def goal_step_viewer(step)
     tickable = step.parts.select { policy(step.new_tick(it)).create? }
-    { household: Current.household, viewer: Current.user, tickable:, read_only: step.goal.personal? && !policy(step.goal).update?,
-      schedulable: policy(step).update? && policy(FamilyStudy).create?, highlighted: tickable.any? && !policy(step.goal).update? }
+    GoalStepComponent::Viewer.new(user: Current.user, tickable:, schedulable: policy(step).update? && policy(FamilyStudy).create?,
+      read_only: step.goal.personal? && !policy(step.goal).update?, highlighted: tickable.any? && !policy(step.goal).update?)
   end
 
   # "Completed on October 4 by Maria. Archived on August 30 by Daniel." for a finished goal's Banner.

@@ -43,6 +43,27 @@ class Goal::Step < ApplicationRecord
     completions.find { it.user_id == user_id }
   end
 
+  # Who it's for: every active member on a family goal's Everyone step, no one on a personal goal's, otherwise the
+  # people named, in the order they were added.
+  def people
+    everyone? ? goal.assignable_users : assignments.map(&:user)
+  end
+
+  # [ticked, waiting]: its people, split by who has done their part.
+  def done_and_waiting
+    people.partition { done_for?(it) }
+  end
+
+  # When the latest tick was made, or nil with none.
+  def completed_at
+    completions.map(&:created_at).max
+  end
+
+  # Some of a named step's people have ticked, not all.
+  def partly_done?
+    !everyone? && !done? && completions.any?
+  end
+
   # A tick not made yet, for the policy to judge. It's given this step without joining completions
   # (Association#target= doesn't set the inverse), so done? and the progress counts don't see it.
   def new_tick(user_id)

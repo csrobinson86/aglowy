@@ -357,6 +357,44 @@ class Goal::StepTest < ActiveSupport::TestCase
     assert_equal [ true, true, true, false, false, false, false ], done
   end
 
+  test "people: an Everyone step's are the active members, a personal goal's step's no one, a named step's its assignees" do
+    people = goal_steps(:read_luke).people
+    assert_equal households(:home).memberships.active.map(&:user).sort_by(&:id), people.sort_by(&:id)
+    assert_not_includes people, users(:former)
+
+    assert_empty goals(:spouse_bible_reading).add_step(title: "Read Genesis").people
+    assert_equal [ @eli, @sofia ], goal_steps(:parables).people
+  end
+
+  test "done_and_waiting splits the people by who has ticked" do
+    assert_equal [ [], [ users(:spouse) ] ], goal_steps(:share_learned).done_and_waiting
+    assert_equal [ [ @eli ], [ @sofia ] ], goal_steps(:parables).done_and_waiting
+    assert_equal [ [ @eli ], [] ], goal_steps(:draw_map).done_and_waiting
+  end
+
+  test "completed_at is when the latest tick was made, and nil with none" do
+    step = goal_steps(:parables)
+    step.tick(for: @sofia, by: users(:spouse))
+    step.completions.find_by(user: @sofia).update_column(:created_at, Time.utc(2027, 2, 2, 19))
+
+    assert_equal Time.utc(2027, 2, 2, 19), step.reload.completed_at
+    assert_equal Time.utc(2027, 1, 18, 19), goal_steps(:draw_map).completed_at
+    assert_nil goal_steps(:read_luke).completed_at
+  end
+
+  test "partly_done? is a named step with some ticks but not all" do
+    assert_not goal_steps(:share_learned).partly_done?, "no ticks"
+    assert goal_steps(:parables).partly_done?
+    assert_not goal_steps(:draw_map).partly_done?, "done"
+    assert_not goal_steps(:read_matthew).partly_done?, "an Everyone step, done together with its one tick"
+  end
+
+  test "people, done_and_waiting, completed_at and partly_done? work from preloaded records without a query per step" do
+    steps = Goal.preloaded.find(goals(:gospels).id).steps
+
+    assert_queries_count(0) { steps.each { [ it.people, it.done_and_waiting, it.completed_at, it.partly_done? ] } }
+  end
+
   test "title is required and encrypted at rest" do
     assert_not goals(:gospels).steps.new(position: 8).valid?
 
