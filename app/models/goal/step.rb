@@ -44,7 +44,7 @@ class Goal::Step < ApplicationRecord
   end
 
   # Who it's for: every active member on a family goal's Everyone step, no one on a personal goal's, otherwise the
-  # people named, in the order they were added.
+  # people named. Assignments have no order, so neither do a named step's people.
   def people
     everyone? ? goal.assignable_users : assignments.map(&:user)
   end
