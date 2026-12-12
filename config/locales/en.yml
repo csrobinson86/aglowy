@@ -29,9 +29,9 @@
 
 en:
   hello: "Hello world"
-  # The shapes a date or time a person reads is written in, for l(value, format: :name) (I18n.l in models and forms). Every shape
-  # is under date.formats and time.formats both; the session and clock formats are only for a Time. strftime is only
-  # for machine formats: input values, the iCal feed and dates in AI prompts.
+  # The shapes a date or time a person reads is written in, for l(value, format: :name) (I18n.l in models and forms).
+  # Every shape is under date.formats and time.formats both; the session and clock formats are only for a Time.
+  # strftime is only for machine formats: input values, the iCal feed and dates in AI prompts.
   date:
     formats:
       <<: &day_formats
