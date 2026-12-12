@@ -15,38 +15,15 @@
 <%= render "daily_briefs/header", brief: @brief, evening: @evening %>
 
 <% if @brief %>
-  <% if @brief.on < @today %>
-    <%= render(Primer::Alpha::Banner.new(icon: :clock, mb: 4)) do |banner| %>
-      <% if @plan.ready? %>
-        <% banner.with_action_content do %>
-          <%= primer_form_with(url: household_daily_brief_path) do |f| %>
-            <%= render DailyBriefs::PrepareForm.new(f) %>
-          <% end %>
-        <% end %>
-        This is your brief from <%= @brief.on.strftime("%A") %>. Today's hasn't been made yet.
-      <% else %>
-        This is your brief from <%= @brief.on.strftime("%A") %>. Today's brief is ready by <%= @plan.ready_by %>.
-      <% end %>
-    <% end %>
-  <% end %>
-
-  <% writing, latest, today = @brief.writing, @brief.writings.last, @brief.on == @today %>
+  <% writing = @brief.writing %>
+  <% latest = @brief.latest_writing %>
+  <% today = @brief.today?(@today) %>
+  <%= render DailyBriefs::StatusBannerComponent.new(brief: @brief, plan: @plan, today: @today, household: Current.household) %>
   <% if latest&.writing? %>
     <%= render "daily_briefs/writings/progress", writing: latest, earlier: writing.present? %>
   <% end %>
   <% if writing %>
     <%= render "daily_briefs/thread", brief: @brief, writing:, evening: @evening %>
-  <% elsif latest&.status.in?(DailyBrief::Writing::UNWRITTEN_STATUSES) %>
-    <%= render(Primer::Alpha::Banner.new(scheme: latest.stopped? ? :default : :warning, icon: :info, mb: 4)) do |banner| %>
-      <% if today && @brief.writings_left.positive? %>
-        <% banner.with_action_content do %>
-          <%= primer_form_with(url: household_daily_brief_writings_path) do |f| %>
-            <%= render DailyBriefs::WritingForm.new(f, label: "Try again") %>
-          <% end %>
-        <% end %>
-      <% end %>
-      <%= unwritten_message(latest) %>
-    <% end %>
   <% end %>
 
   <%= render(Primer::Alpha::Layout.new(stacking_breakpoint: :lg, classes: "daily-brief-page")) do |layout| %>
@@ -61,7 +38,8 @@
     <% layout.with_sidebar(width: :wide, col_placement: :end, row_placement: :end, classes: "daily-brief-page__side") do %>
       <%= render TodayComponent.new(household: Current.household, viewer: Current.user, meeting_helper: false,
             manage_events: policy(Household::Event).create?, title: "Today in Aglowy", heading_tag: :h2, today: @today) %>
-      <% if writing && @brief.section?(:children) && (children = writing.section(:children)&.compact_blank.presence) %>
+      <% children = @brief.children_section %>
+      <% if children %>
         <%= render "daily_briefs/children", brief: @brief, children:, today:, evening: @evening %>
       <% end %>
       <% if !@evening && @brief.evening_questions.any? %>

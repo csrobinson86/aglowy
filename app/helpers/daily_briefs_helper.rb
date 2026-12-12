@@ -37,16 +37,6 @@ module DailyBriefsHelper
          .presence&.then { [ it, "daily-brief-faith" ] } if brief.section?(:faith_example)) ].compact
   end
 
-  # What the Banner says over the parts from the plan when the newest writing ended without a brief.
-  def unwritten_message(writing)
-    reason = case writing.status
-    when "failed" then "Couldn't write today's brief with AI this time."
-    when "stopped" then "Writing today's brief was stopped."
-    else "The AI couldn't write a brief from this plan."
-    end
-    "#{reason} Here are the parts from your plan."
-  end
-
   # "Four questions to end the day": the count follows the writing (This evening).
   def evening_title(count)
     "#{DailyBriefs::HomeCardComponent::NUMBER_WORDS.fetch(count, count.to_s).capitalize} #{"question".pluralize(count)} to end the day"

@@ -1,0 +1,26 @@
+<% if earlier? %>
+  <%= render(Primer::Alpha::Banner.new(icon: :clock, mb: 4)) do |banner| %>
+    <% if plan.ready? %>
+      <% banner.with_action_content do %>
+        <%= primer_form_with(url: household_daily_brief_path(household_id: household)) do |f| %>
+          <%= render DailyBriefs::PrepareForm.new(f) %>
+        <% end %>
+      <% end %>
+      This is your brief from <%= weekday %>. Today's hasn't been made yet.
+    <% else %>
+      This is your brief from <%= weekday %>. Today's brief is ready by <%= plan.ready_by %>.
+    <% end %>
+  <% end %>
+<% end %>
+<% if unwritten %>
+  <%= render(Primer::Alpha::Banner.new(scheme: unwritten_scheme, icon: :info, mb: 4)) do |banner| %>
+    <% if try_again? %>
+      <% banner.with_action_content do %>
+        <%= primer_form_with(url: household_daily_brief_writings_path(household_id: household)) do |f| %>
+          <%= render DailyBriefs::WritingForm.new(f, label: "Try again") %>
+        <% end %>
+      <% end %>
+    <% end %>
+    <%= unwritten_message %>
+  <% end %>
+<% end %>

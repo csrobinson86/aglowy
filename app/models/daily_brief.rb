@@ -55,6 +55,23 @@ class DailyBrief < ApplicationRecord
     writings.reverse.find(&:written?)
   end
 
+  # The newest writing of any status: one being written, or one that ended without a brief (The brief, its states). It
+  # reads the writings #writing loads, so the two cost one query.
+  def latest_writing
+    writings.to_a.last
+  end
+
+  # Whether it's the brief for +today+, the date the page reads once, so it and Today in Aglowy agree across midnight.
+  def today?(today)
+    on == today
+  end
+
+  # The newest written writing's box for the children, when children is on in the brief's copy of the plan; nil when it's
+  # off, with no written writing, or when the checks left both of its fields empty (For the children, and sharing).
+  def children_section
+    writing&.section(:children)&.compact_blank.presence if section?(:children)
+  end
+
   # How many more writings it can have today: the person's left of their 3, or the brief's left of its 6, whichever is
   # fewer. Zero is "No more today".
   def writings_left

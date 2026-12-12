@@ -16,7 +16,8 @@
     <% if row.note %><p><em><%= row.note %></em></p><% end %>
   <% end %>
 <% end %>
-<% if brief.section?(:children) && (children = writing&.section(:children)&.compact_blank.presence) %>
+<% children = brief.children_section %>
+<% if children %>
   <h2>For the children</h2>
   <% if children["ask"].present? %><p><strong>Ask them:</strong> <%= children["ask"] %></p><% end %>
   <% if children["today"].present? %><p><strong>Today:</strong> <%= children["today"] %></p><% end %>
