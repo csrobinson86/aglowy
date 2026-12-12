@@ -47,7 +47,7 @@ class Ai::Purpose::DailyBriefTest < ActiveSupport::TestCase
   test "the text sent holds the date, the sections, each focus area and the day's row, as typed" do
     @plan.update!(sections: %w[ daily_text reading children ])
     @plan.focus_areas.find { it.name == "As a husband" }.update!(gives: "Listen to Grace before I answer.")
-    sent = @purpose.sent_text(DailyBrief.for(@user))
+    sent = @purpose.sent_text(@plan.prepare_brief)
 
     [ "Tuesday, November 17, 2026", "daily_text, reading, children", "As a husband", "Listen to Grace before I answer.",
       "Reaching out", "1 Timothy 3:8-13", "Serious (v. 8)", "Qualities to focus on", "Patience, Mildness",
@@ -58,7 +58,7 @@ class Ai::Purpose::DailyBriefTest < ActiveSupport::TestCase
   test "the text sent holds earlier same-weekday passages, qualities and examples, and no other day's" do
     last_tuesday = written_brief(Date.new(2026, 11, 10), passage: "Mark 4:35-41", quality: "Courage", example: "Gideon")
     written_brief(Date.new(2026, 11, 16), passage: "Luke 15:1-7", quality: "Mercy", example: "Ruth")
-    sent = @purpose.sent_text(DailyBrief.for(@user))
+    sent = @purpose.sent_text(@plan.prepare_brief)
 
     assert last_tuesday
     [ "Mark 4:35-41", "Courage", "Gideon" ].each { assert_includes sent, it }
@@ -68,7 +68,7 @@ class Ai::Purpose::DailyBriefTest < ActiveSupport::TestCase
   test "the text sent never holds the person's name, a household's name, a goal's title or a note" do
     @plan.focus_areas.find { it.name == "Reaching out" }.update!(goal: goals(:spouse_bible_reading))
     @user.personal_notes.create!(title: "Thoughts on Hosea", body: "<p>Gomer and mercy.</p>")
-    sent = @purpose.sent_text(DailyBrief.for(@user))
+    sent = @purpose.sent_text(@plan.prepare_brief)
 
     [ "Sam", "Spouse", "The Head Family", "Read the whole Bible in a year", "Hosea", "Gomer" ].each { assert_not_includes sent, it }
   end
@@ -77,7 +77,7 @@ class Ai::Purpose::DailyBriefTest < ActiveSupport::TestCase
     goal = @user.goals.create!(set_by: @user, title: "Qualify as a ministerial servant", target_on: Date.new(2027, 6, 30))
     goal.add_step(title: "Ask an elder where I can help")
     @plan.focus_areas.find { it.name == "Reaching out" }.update!(goal:)
-    brief = DailyBrief.for(@user)
+    brief = @plan.prepare_brief
 
     [ @purpose.sent_text(brief), @purpose.typed_text(brief) ].each do |sent|
       assert_includes sent, "Reaching out"
@@ -86,7 +86,7 @@ class Ai::Purpose::DailyBriefTest < ActiveSupport::TestCase
   end
 
   test "moderation reads only what the person typed" do
-    typed = @purpose.typed_text(DailyBrief.for(@user))
+    typed = @purpose.typed_text(@plan.prepare_brief)
 
     [ "As a husband", "1 Timothy 3:8-13", "Serious (v. 8)", "Matthew – John", "Abraham, Moses" ].each { assert_includes typed, it }
     assert_not_includes typed, "November"
@@ -99,7 +99,7 @@ class Ai::Purpose::DailyBriefTest < ActiveSupport::TestCase
 
   private
     def written_brief(on, passage:, quality:, example:)
-      DailyBrief.for(@user, on:).tap do |brief|
+      @plan.prepare_brief(on:).tap do |brief|
         daily_brief_writing(brief, status: "written",
           result: { "reading" => { "passage" => passage }, "quality" => { "name" => quality }, "faith" => { "examples" => [ { "name" => example } ] } })
       end

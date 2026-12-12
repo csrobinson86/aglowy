@@ -14,7 +14,7 @@ class DailyBrief::PrepareJob < ApplicationJob
     each_reporting_failures(plans) do |plan|
       next unless plan.due?
 
-      brief = DailyBrief.for(plan.user, pause_if_unseen: true)
+      brief = plan.prepare_brief(pause_if_unseen: true)
       brief.write(by: plan.user, first: true, morning: true) if brief && plan.user.accepted_ai_terms? && brief.writings.none?
     end
   end

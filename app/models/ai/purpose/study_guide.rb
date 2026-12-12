@@ -56,7 +56,7 @@ class Ai::Purpose::StudyGuide < Ai::Purpose
   def sent_text(week_of, steps)
     [ "The week: #{week_of.strftime("%A, %B %-d, %Y")} to #{(week_of + 6).strftime("%A, %B %-d, %Y")}",
       "Write parts for: #{steps.join(", ")}",
-      "The week's program: #{MeetingNote.program_url(week_of)}" ].join("\n")
+      "The week's program: #{MeetingProgram.new(week_of).url}" ].join("\n")
   end
 
   private

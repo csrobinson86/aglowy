@@ -32,26 +32,6 @@ class DailyBrief < ApplicationRecord
     shared_by_others_with(household, viewer).where(on: household.today).includes(:user, :writings).order(:created_at)
   end
 
-  # Today's brief (or the day's), found or made under the person's lock: the one Plan#pause takes, so none is made once
-  # the plan is paused, though one already made is still found. With pause_if_unseen (the morning job only), a day with
-  # no brief after seven unseen in a row pauses the plan instead, in the same lock, so a brief already made today is
-  # never a reason to pause. Nil when there's nothing to do: no plan, paused, or paused just now (The morning job).
-  def self.for(user, on: user.today, pause_if_unseen: false)
-    user.with_lock do
-      plan = user.daily_brief_plan or next
-      brief = user.daily_briefs.find_by(on:)
-
-      if brief || plan.paused?
-        brief
-      elsif pause_if_unseen && plan.gone_unseen?(on)
-        plan.pause(reason: "unseen")
-        nil
-      else
-        user.daily_briefs.create!(on:, plan: plan.copy_for(on))
-      end
-    end
-  end
-
   # The AI part, written, with its own chat and its use, then written in the background; or an unsaved writing with an
   # error saying why not: :not_allowed unless it's the person's own brief and they may have AI drafts, :paused while
   # their plan is paused, :written with first: true once the brief has a writing of any status, :busy while one is being

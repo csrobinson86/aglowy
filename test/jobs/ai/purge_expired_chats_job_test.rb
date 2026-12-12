@@ -36,7 +36,7 @@ class Ai::PurgeExpiredChatsJobTest < ActiveJob::TestCase
     users(:head).update!(time_zone: "Central Time (US & Canada)")
     travel_to(70.days.ago) { DailyBrief::Plan.start(users(:head), starter: "basics") }
     old, recent = [ 61, 59 ].map do |days|
-      travel_to(days.days.ago) { daily_brief_writing(DailyBrief.for(users(:head)), status: "written", result: { "thread" => "Kept a while." }) }
+      travel_to(days.days.ago) { daily_brief_writing(users(:head).daily_brief_plan.prepare_brief, status: "written", result: { "thread" => "Kept a while." }) }
     end
 
     Ai::PurgeExpiredChatsJob.perform_now

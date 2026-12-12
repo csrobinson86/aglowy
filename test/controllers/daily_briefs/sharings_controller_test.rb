@@ -9,7 +9,7 @@ class DailyBriefs::SharingsControllerTest < ActionDispatch::IntegrationTest
     @user.update!(time_zone: "Central Time (US & Canada)")
     travel_to Time.utc(2026, 11, 17, 15)
     travel_to(3.days.ago) { DailyBrief::Plan.start(@user, starter: "husband_and_father") }
-    @brief = DailyBrief.for(@user)
+    @brief = @user.daily_brief_plan.prepare_brief
     daily_brief_writing(@brief, status: "written", result: { "thread" => "A thread", "children" => { "ask" => "Ask", "today" => "Today" } })
     sign_in identities(:head)
   end

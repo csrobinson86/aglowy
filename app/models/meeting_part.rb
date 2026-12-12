@@ -47,7 +47,7 @@ class MeetingPart < ApplicationRecord
   end
 
   def program_url
-    MeetingNote.program_url(week_of)
+    MeetingProgram.new(week_of).url
   end
 
   # An AI draft, drafting, with its own chat and its use, then written in the background; or an unsaved draft with

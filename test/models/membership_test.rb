@@ -105,7 +105,7 @@ class MembershipTest < ActiveSupport::TestCase
   test "deactivate ends the person's daily brief shares in that household and leaves those in another" do
     travel_to Time.utc(2026, 11, 17, 15)
     travel_to(2.days.ago) { DailyBrief::Plan.start(users(:head), starter: "husband_and_father") }
-    brief = DailyBrief.for(users(:head))
+    brief = users(:head).daily_brief_plan.prepare_brief
     brief.share_with(households(:home))
     brief.share_with(households(:parents))
     memberships(:spouse_in_home).update!(role: :head)
