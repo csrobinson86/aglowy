@@ -9,7 +9,7 @@ gem "bootsnap", require: false    # Reduces boot times through caching
 
 # ─── Database ─────────────────────────────────────────────────────────────────
 # PostgreSQL with UUIDv7 primary keys via SecureRandom.uuid_v7 (Ruby 3.3+).
-gem "pg", "~> 1.1"
+gem "pg", "~> 1.7"
 
 # ─── Server ───────────────────────────────────────────────────────────────────
 gem "puma", ">= 5.0"
