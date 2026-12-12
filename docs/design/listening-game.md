@@ -86,7 +86,7 @@ Kinds and their icons, our own SVGs beside the helper's (`app/assets/images/meet
 
 **Whose request it is.** The owner is the first of these who is an active head or adult in the household and has accepted the AI terms (`accepted_ai_terms?`, `docs/design/ai.md`): the person who turned the helper on, then the heads, then the adults, oldest membership first. If none has accepted, nothing is sent: `prepare_listening_game` returns `:not_allowed` before making a chat, and the week has no game. The parent's page then says "Cards need a head or adult who has turned on AI features", with a link to where they're accepted. The owner is picked, and the AI terms checked, inside the same `household.with_lock` as the claim, before the claim is made. So a run that finds nobody has accepted returns `:not_allowed` without ever holding a claim, and a claim is only ever held by a run that has an owner who accepted. An acceptance can't fall into a gap: either it lands before a run takes the lock, and that run sees it, or it lands after, and its own trigger (below) takes the lock next and sees it.
 
-`household.prepare_listening_game(week_of)` picks the chat's owner, checks the AI terms, and only then makes a chat (`purpose: "listening_game"`, that owner as `user`, `household` = the household) and calls `Chat#ask_within_purpose` with the week's dates and the program's address on wol.jw.org (`MeetingNote.program_url(week_of)`, which Aglowy builds but never requests).
+`household.prepare_listening_game(week_of)` picks the chat's owner, checks the AI terms, and only then makes a chat (`purpose: "listening_game"`, that owner as `user`, `household` = the household) and calls `Chat#ask_within_purpose` with the week's dates and the program's address on wol.jw.org (`MeetingProgram.new(week_of).url`, which Aglowy builds but never requests).
 
 `Ai::Purpose::ListeningGame`, with its instructions in `config/ai/listening_game.md`:
 
@@ -214,7 +214,7 @@ Her answer for the Congregation Bible Study.
 
 ## Traps
 
-1. **Never fetch the program.** `MeetingNote.program_url` goes into the AI's question as text. Aglowy never requests it, not even to check it.
+1. **Never fetch the program.** `MeetingProgram#url` goes into the AI's question as text. Aglowy never requests it, not even to check it.
 2. **The AI can be wrong.** That's why a parent can check and change every round, and why a step with no good rounds falls back to today's step. Never block the meeting on the job.
 3. **One answer per round, in the database.** The partial unique index on `listening_game_cards (round_id) where answer`, and the check that each saved round has four cards, guard what the AI returns.
 4. **Labels are untrusted text.** Escape them everywhere, including the Turbo Stream that shows "You heard it!".

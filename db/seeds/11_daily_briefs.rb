@@ -1,7 +1,7 @@
 # Sam's daily brief plan, from the husband-and-father starter, so Your plan has its focus areas and week, and today's
 # brief from it, so Daily brief opens on one and his Home has its card (docs/design/daily-brief.md, Elsewhere; frames
 # brief-plan.png, brief-home.png and
-# brief-today.png). Plan.start keeps a plan he already has, and DailyBrief.for finds today's brief if it's made, or
+# brief-today.png). Plan.start keeps a plan he already has, and prepare_brief finds today's brief if it's made, or
 # makes none if he's paused his plan.
 sam = seeded_person("spouse@example.com")
 plan = seeded!(DailyBrief::Plan.start(sam, starter: "husband_and_father"))
@@ -13,7 +13,7 @@ serving = seed_goal(sam.goals, title: "Qualify as a ministerial servant", set_by
   goal.add_step(title: "Ask an elder where I can help")
 end
 plan.focus_areas.find { it.name == "Reaching out" && it.goal_id.nil? }&.update!(goal: serving) if serving.open?
-brief = DailyBrief.for(sam)
+brief = plan.prepare_brief
 
 # Today's brief written by AI, from the saved reply in test/fixtures/files/ai/ rather than a provider call. It has no
 # use, so it doesn't take one of his 3 for today. As check 4 does, the Daily text is kept only on the day that reply

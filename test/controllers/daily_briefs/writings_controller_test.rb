@@ -13,7 +13,7 @@ class DailyBriefs::WritingsControllerTest < ActionDispatch::IntegrationTest
     @user.accept_ai_terms(understood: "1")
     travel_to Time.utc(2026, 11, 17, 15)
     travel_to(3.days.ago) { DailyBrief::Plan.start(@user, starter: "husband_and_father") }
-    @brief = DailyBrief.for(@user)
+    @brief = @user.daily_brief_plan.prepare_brief
     sign_in identities(:head)
   end
 
@@ -131,7 +131,7 @@ class DailyBriefs::WritingsControllerTest < ActionDispatch::IntegrationTest
     spouse = users(:spouse)
     spouse.accept_ai_terms(understood: "1")
     DailyBrief::Plan.start(spouse, starter: "basics")
-    writing = daily_brief_writing(DailyBrief.for(spouse))
+    writing = daily_brief_writing(spouse.daily_brief_plan.prepare_brief)
 
     get household_daily_brief_writing_path(household_id: @home, id: writing)
     assert_response :not_found

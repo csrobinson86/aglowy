@@ -19,7 +19,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "paused, show says why and offers Start it again" do
     plan = start_plan
-    DailyBrief.for(@user)
+    @user.daily_brief_plan.prepare_brief
     plan.pause(reason: "unseen")
 
     get household_daily_brief_path(household_id: @home)
@@ -52,7 +52,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "before ready-by, show opens yesterday's brief with its date and says when today's is ready" do
     plan = start_plan
-    yesterday = travel_to(central(5) - 1.day) { DailyBrief.for(@user) }
+    yesterday = travel_to(central(5) - 1.day) { @user.daily_brief_plan.prepare_brief }
     travel_to central(4)
 
     get household_daily_brief_path(household_id: @home)
@@ -67,7 +67,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "after ready-by with none made, show opens yesterday's and offers Prepare today's brief" do
     start_plan
-    travel_to(central(5) - 1.day) { DailyBrief.for(@user) }
+    travel_to(central(5) - 1.day) { @user.daily_brief_plan.prepare_brief }
 
     get household_daily_brief_path(household_id: @home)
 
@@ -77,7 +77,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "show opens today's brief: the header, the sections from the plan and Today in Aglowy" do
     start_plan
-    brief = DailyBrief.for(@user)
+    brief = @user.daily_brief_plan.prepare_brief
 
     get household_daily_brief_path(household_id: @home)
 
@@ -99,7 +99,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "Today in Aglowy is the person's day when the household's zone is already on the next" do
     start_plan
-    DailyBrief.for(@user, on: Date.new(2026, 11, 17))
+    @user.daily_brief_plan.prepare_brief(on: Date.new(2026, 11, 17))
     @home.events.destroy_all
     { 17 => "Field service", 18 => "Circuit overseer's visit" }.each do |day, title|
       @home.events.create!(kind: "other", title:, starts_on: Date.new(2026, 11, day), time_of_day: "09:30", duration_minutes: 60, created_by: users(:spouse))
@@ -115,7 +115,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "the page is kept out of Turbo's snapshot cache and the browser's, so Back can't show it to the next person to sign in" do
     start_plan
-    DailyBrief.for(@user)
+    @user.daily_brief_plan.prepare_brief
 
     get household_daily_brief_path(household_id: @home)
 
@@ -125,7 +125,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "show leaves out the sections the plan turned off" do
     start_plan.update!(sections: %w[ reading ])
-    DailyBrief.for(@user)
+    @user.daily_brief_plan.prepare_brief
 
     get household_daily_brief_path(household_id: @home)
 
@@ -136,7 +136,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "show sets seen_at once" do
     start_plan
-    brief = DailyBrief.for(@user)
+    brief = @user.daily_brief_plan.prepare_brief
 
     get household_daily_brief_path(household_id: @home)
     first = brief.reload.seen_at
@@ -253,7 +253,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
 
   test "with no written writing there's no switch and no evening note" do
     start_plan
-    DailyBrief.for(@user)
+    @user.daily_brief_plan.prepare_brief
     travel_to central(19)
 
     get household_daily_brief_path(household_id: @home, part: "evening")
@@ -349,7 +349,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
     # them, after the block has changed them. Written by AI, so the person has accepted the AI terms.
     def written_brief
       @user.accept_ai_terms(understood: "1")
-      brief = DailyBrief.for(@user)
+      brief = @user.daily_brief_plan.prepare_brief
       body = JSON.parse(file_fixture("ai/daily_brief.json").read)
       result = JSON.parse(body["content"].filter_map { it["text"] }.join).except("off_topic")
       yield result if block_given?

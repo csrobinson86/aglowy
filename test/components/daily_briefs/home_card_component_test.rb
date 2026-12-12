@@ -14,7 +14,7 @@ class DailyBriefs::HomeCardComponentTest < ViewComponent::TestCase
   end
 
   test "with a written writing: the thread and the AI's reading, quality and examples" do
-    brief = DailyBrief.for(users(:head))
+    brief = users(:head).daily_brief_plan.prepare_brief
     body = JSON.parse(file_fixture("ai/daily_brief.json").read)
     daily_brief_writing(brief, status: "written", result: JSON.parse(body["content"].filter_map { it["text"] }.join))
 
@@ -31,7 +31,7 @@ class DailyBriefs::HomeCardComponentTest < ViewComponent::TestCase
   end
 
   test "with the parts from the plan only: what the plan gives for today and no thread" do
-    brief = DailyBrief.for(users(:head))
+    brief = users(:head).daily_brief_plan.prepare_brief
 
     render_inline DailyBriefs::HomeCardComponent.new(brief:, href: HREF)
 
@@ -45,7 +45,7 @@ class DailyBriefs::HomeCardComponentTest < ViewComponent::TestCase
   end
 
   test "a writing that isn't written yet shows the parts from the plan" do
-    brief = DailyBrief.for(users(:head))
+    brief = users(:head).daily_brief_plan.prepare_brief
     daily_brief_writing(brief)
 
     render_inline DailyBriefs::HomeCardComponent.new(brief:, href: HREF)
@@ -56,7 +56,7 @@ class DailyBriefs::HomeCardComponentTest < ViewComponent::TestCase
 
   test "a section that's off leaves its fact out" do
     @plan.update!(sections: %w[ daily_text ])
-    brief = DailyBrief.for(users(:head))
+    brief = users(:head).daily_brief_plan.prepare_brief
 
     render_inline DailyBriefs::HomeCardComponent.new(brief:, href: HREF)
 
@@ -68,7 +68,7 @@ class DailyBriefs::HomeCardComponentTest < ViewComponent::TestCase
   test "a plan with no quality and an empty day has no facts, and still opens the brief" do
     @plan.focus_areas.quality.delete_all
     @plan.days.update_all(reading: nil, examples: nil, topics: {})
-    brief = DailyBrief.for(users(:head))
+    brief = users(:head).daily_brief_plan.prepare_brief
 
     render_inline DailyBriefs::HomeCardComponent.new(brief:, href: HREF)
 

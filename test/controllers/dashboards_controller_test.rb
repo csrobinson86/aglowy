@@ -708,7 +708,7 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
   test "no card with only yesterday's brief" do
     travel_to Time.utc(2026, 11, 17, 15)
     travel_to(3.days.ago) { DailyBrief::Plan.start(users(:head), starter: "husband_and_father") }
-    DailyBrief.for(users(:head), on: Date.new(2026, 11, 16))
+    users(:head).daily_brief_plan.prepare_brief(on: Date.new(2026, 11, 16))
     sign_in identities(:head)
 
     get household_root_path(household_id: households(:home))
@@ -949,7 +949,7 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
     # A plan from the husband-and-father starter, started two days ago, and today's brief from it.
     def start_daily_brief(user)
       travel_to(2.days.ago) { DailyBrief::Plan.start(user, starter: "husband_and_father") }
-      DailyBrief.for(user)
+      user.daily_brief_plan.prepare_brief
     end
 
     def child_identity

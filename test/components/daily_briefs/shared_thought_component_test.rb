@@ -8,7 +8,7 @@ class DailyBriefs::SharedThoughtComponentTest < ViewComponent::TestCase
   setup do
     travel_to Time.utc(2026, 11, 17, 15)
     travel_to(2.days.ago) { DailyBrief::Plan.start(users(:head), starter: "husband_and_father") }
-    @brief = DailyBrief.for(users(:head))
+    @brief = users(:head).daily_brief_plan.prepare_brief
     @result = JSON.parse(JSON.parse(file_fixture("ai/daily_brief.json").read)["content"].filter_map { it["text"] }.join)
   end
 

@@ -9,7 +9,7 @@ class DailyBriefs::NotesControllerTest < ActionDispatch::IntegrationTest
     @user.update!(time_zone: "Central Time (US & Canada)")
     travel_to Time.utc(2026, 11, 17, 15)
     travel_to(3.days.ago) { DailyBrief::Plan.start(@user, starter: "husband_and_father") }
-    @brief = DailyBrief.for(@user)
+    @brief = @user.daily_brief_plan.prepare_brief
     daily_brief_writing(@brief, status: "written", result: { "thread" => "A thread" })
     sign_in identities(:head)
   end
@@ -24,7 +24,7 @@ class DailyBriefs::NotesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "it keeps the brief the page showed, even when today's has been made since" do
-    yesterday = DailyBrief.for(@user, on: Date.new(2026, 11, 16))
+    yesterday = @user.daily_brief_plan.prepare_brief(on: Date.new(2026, 11, 16))
 
     post household_daily_brief_note_path(household_id: @home), params: { on: "2026-11-16" }
 
@@ -43,7 +43,7 @@ class DailyBriefs::NotesControllerTest < ActionDispatch::IntegrationTest
 
   test "with no brief on that date, or someone else's, nothing is kept" do
     DailyBrief::Plan.start(users(:spouse), starter: "husband_and_father")
-    DailyBrief.for(users(:spouse), on: Date.new(2026, 11, 15))
+    users(:spouse).daily_brief_plan.prepare_brief(on: Date.new(2026, 11, 15))
 
     assert_no_difference(-> { PersonalNote.count }) do
       post household_daily_brief_note_path(household_id: @home), params: { on: "2026-11-15" }

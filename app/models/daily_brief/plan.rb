@@ -60,7 +60,7 @@ class DailyBrief::Plan < ApplicationRecord
     with_lock { focus_areas.create(attributes) }
   end
 
-  # Pauses the plan, or finds the pause it already has, under the person's lock: the one DailyBrief.for and
+  # Pauses the plan, or finds the pause it already has, under the person's lock: the one prepare_brief and
   # brief.write take, so neither makes a brief or starts a writing once it's paused (docs/design/daily-brief.md,
   # DailyBrief::Pause). In the same lock it stops any of the person's writings still being written; each keeps its use,
   # as a Stop does, and a job that hasn't sent its request yet then sends nothing.
@@ -108,6 +108,28 @@ class DailyBrief::Plan < ApplicationRecord
   # On Home).
   def todays_brief
     user.daily_briefs.find_by(on: user.today) unless paused?
+  end
+
+  # Today's brief (or the day's), found or made under the person's lock: the one pause takes, so none is made once the
+  # plan is paused, though one already made is still found. The plan is read again inside the lock, as the morning job
+  # loads plans in batches, and a pause, or a resume's new started_at, made since then must count (Trap 13). With
+  # pause_if_unseen (the morning job only), a day with no brief after seven unseen in a row pauses the plan instead, in
+  # the same lock, so a brief already made today is never a reason to pause. Nil when there's nothing to do: paused, or
+  # paused just now (The morning job).
+  def prepare_brief(on: user.today, pause_if_unseen: false)
+    user.with_lock do
+      reload
+      brief = user.daily_briefs.find_by(on:)
+
+      if brief || paused?
+        brief
+      elsif pause_if_unseen && gone_unseen?(on)
+        pause(reason: "unseen")
+        nil
+      else
+        user.daily_briefs.create!(on:, plan: copy_for(on))
+      end
+    end
   end
 
   # The person's newest brief on or before +through+, for the brief's page; never a later day's (The brief).

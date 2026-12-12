@@ -58,7 +58,7 @@ The Watchtower section says: "Follow along and mark your answers in JW Library. 
 | `outline_version` | integer | not null, default 1 | Which outline built it |
 | unique index | | (`user_id`, `kind`, `week_of`) | One note per meeting per person per week; "Start notes" can't make a duplicate |
 
-`MeetingNote#program_url` → `https://wol.jw.org/en/wol/meetings/r1/lp-e/#{week_of.cwyear}/#{week_of.cweek}` (ISO week; confirmed: week 27 of 2026 is 29 June–5 July).
+`MeetingNote#program_url` (`MeetingProgram.new(week_of).url`) → `https://wol.jw.org/en/wol/meetings/r1/lp-e/#{week_of.cwyear}/#{week_of.cweek}` (ISO week; confirmed: week 27 of 2026 is 29 June–5 July).
 
 ### `MeetingNote::Part`
 

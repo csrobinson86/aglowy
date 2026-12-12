@@ -19,9 +19,9 @@ class DailyBriefsController < ApplicationController
     @evening = params[:part] == "evening" && @brief&.evening_questions.present?
   end
 
-  # Today's, whatever due? says. DailyBrief.for makes none for a paused plan, and show then says it's paused.
+  # Today's, whatever due? says. prepare_brief makes none for a paused plan, and show then says it's paused.
   def create
-    DailyBrief.for(Current.user)
+    @plan.prepare_brief
     redirect_to household_daily_brief_path
   end
 

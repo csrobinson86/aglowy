@@ -220,7 +220,7 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
 
   test "due? after ready-by only while there's no brief for today" do
     plan = started_plan
-    travel_to(central(5, 0)) { DailyBrief.for(users(:head)) }
+    travel_to(central(5, 0)) { users(:head).daily_brief_plan.prepare_brief }
 
     assert_not plan.due?(central(9, 0))
     assert plan.due?(central(9, 0) + 1.day)
@@ -261,7 +261,7 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
     plan = started_plan
     briefs_before_today(6)
     travel_to(central(5, 0)) do
-      DailyBrief.for(users(:head))
+      users(:head).daily_brief_plan.prepare_brief
 
       assert_not plan.gone_unseen?
     end
@@ -287,8 +287,8 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
 
   test "pause ends a writing writing stopped with its use kept, and leaves finished ones alone" do
     plan = started_plan
-    brief = travel_to(central(9, 0)) { DailyBrief.for(users(:head)) }
-    yesterday = travel_to(central(9, 0) - 1.day) { DailyBrief.for(users(:head)) }
+    brief = travel_to(central(9, 0)) { users(:head).daily_brief_plan.prepare_brief }
+    yesterday = travel_to(central(9, 0) - 1.day) { users(:head).daily_brief_plan.prepare_brief }
     running = daily_brief_writing(brief)
     written = daily_brief_writing(yesterday, status: "written", result: { "thread" => "Kept." })
     failed = daily_brief_writing(yesterday, status: "failed")
@@ -304,7 +304,7 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
   test "pause leaves someone else's writing alone" do
     plan = started_plan
     users(:spouse).accept_ai_terms(understood: "1")
-    other = daily_brief_writing(travel_to(central(9, 0) - 3.days) { DailyBrief::Plan.start(users(:spouse), starter: "basics") }.then { DailyBrief.for(users(:spouse)) })
+    other = daily_brief_writing(travel_to(central(9, 0) - 3.days) { DailyBrief::Plan.start(users(:spouse), starter: "basics") }.then { users(:spouse).daily_brief_plan.prepare_brief })
 
     plan.pause(reason: "chosen")
 
@@ -313,7 +313,7 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
 
   test "due? with today's brief and no writing is true with the AI terms and false without" do
     plan = started_plan
-    travel_to(central(5, 0)) { DailyBrief.for(users(:head)) }
+    travel_to(central(5, 0)) { users(:head).daily_brief_plan.prepare_brief }
 
     assert_not plan.due?(central(9, 0)), "without the AI terms"
     users(:head).accept_ai_terms(understood: "1")
@@ -323,7 +323,7 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
   test "due? with today's brief and a writing of any status is false" do
     users(:head).accept_ai_terms(understood: "1")
     plan = started_plan
-    writing = daily_brief_writing(travel_to(central(5, 0)) { DailyBrief.for(users(:head)) })
+    writing = daily_brief_writing(travel_to(central(5, 0)) { users(:head).daily_brief_plan.prepare_brief })
 
     %w[ writing written off_topic flagged failed stopped ].each do |status|
       writing.update!(status:)
@@ -351,19 +351,40 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
     assert_operator left_out, :>, 0
   end
 
+  test "prepare_brief reads the pause inside the lock: a plan loaded before another copy paused it makes no brief" do
+    travel_to Time.utc(2026, 11, 17, 12)
+    plan = DailyBrief::Plan.start(users(:head), starter: "husband_and_father")
+    loaded = DailyBrief::Plan.includes(:pausing).find(plan.id)
+    DailyBrief::Plan.find(plan.id).pause(reason: "chosen")
+
+    assert_no_difference(-> { DailyBrief.count }) { assert_nil loaded.prepare_brief }
+  end
+
+  test "prepare_brief reads the whole plan inside the lock: one loaded before another copy paused and resumed it isn't paused as unseen" do
+    plan = started_plan
+    briefs_before_today(7)
+    loaded = DailyBrief::Plan.includes(:pausing).find(plan.id)
+    travel_to(central(4, 0)) { DailyBrief::Plan.find(plan.id).tap { it.pause(reason: "chosen") }.resume }
+
+    brief = travel_to(central(5, 0)) { loaded.prepare_brief(pause_if_unseen: true) }
+
+    assert_equal Date.new(2026, 11, 17), brief&.on
+    assert_not DailyBrief::Plan.find(plan.id).paused?
+  end
+
   test "latest_brief is today's when there is one, else the newest before it, never a later day's, and nil with none" do
     travel_to Time.utc(2026, 11, 17, 12)
     user = users(:head)
     plan = DailyBrief::Plan.start(user, starter: "husband_and_father")
     assert_nil plan.latest_brief
 
-    older = DailyBrief.for(user, on: Date.new(2026, 11, 14))
-    newer = DailyBrief.for(user, on: Date.new(2026, 11, 16))
-    DailyBrief.for(user, on: Date.new(2026, 11, 18))
+    older = user.daily_brief_plan.prepare_brief(on: Date.new(2026, 11, 14))
+    newer = user.daily_brief_plan.prepare_brief(on: Date.new(2026, 11, 16))
+    user.daily_brief_plan.prepare_brief(on: Date.new(2026, 11, 18))
     assert_equal newer, plan.latest_brief
     assert_equal older, plan.latest_brief(through: Date.new(2026, 11, 15))
 
-    assert_equal DailyBrief.for(user), plan.latest_brief
+    assert_equal user.daily_brief_plan.prepare_brief, plan.latest_brief
   end
 
   private
@@ -390,12 +411,12 @@ class DailyBrief::PlanTest < ActiveSupport::TestCase
       people.each { |name, zone| users(name).update!(time_zone: zone) if zone }
       users(:grandparent).accept_ai_terms(understood: "1")
       plans = people.keys.map { |name| travel_to(Time.utc(2026, 11, 1, 12)) { DailyBrief::Plan.start(users(name), starter: "basics") } }
-      people.each_key { DailyBrief.for(users(it), on: Date.new(2026, 11, 17)) }
+      people.each_key { users(it).daily_brief_plan.prepare_brief(on: Date.new(2026, 11, 17)) }
       plans
     end
 
     # One brief a day for the days before the 17th, each made on its own morning, none seen.
     def briefs_before_today(count)
-      (1..count).map { |ago| travel_to(central(5) - ago.days) { DailyBrief.for(users(:head)) } }
+      (1..count).map { |ago| travel_to(central(5) - ago.days) { users(:head).daily_brief_plan.prepare_brief } }
     end
 end
