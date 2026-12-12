@@ -2,7 +2,7 @@
 
 # What a phone shows about one step in its panel, a Primer Dialog that opens from the row's "›" (docs/design/phone.md,
 # A goal, The step panel; frame phone-family-goal-step.png): who it's for and when it's due, who's done it, Schedule as
-# a family study, and Edit step and Remove step. It takes the row's arguments and offers only what they allow, so a
+# a family study, and Edit step and Remove step. It takes the row's viewer and offers only what it allows, so a
 # child's panel has at most their own tick box and a read-only goal's has no controls at all.
 # Its root is replaced by a morphing Turbo Stream after a tick or a refused edit, so the Dialog stays open and the
 # focused control keeps its focus.
@@ -45,7 +45,7 @@ class GoalStepPanelComponent < GoalStepComponent
 
     def panel_status
       if done?
-        "Done #{short_date(step.completions.map(&:created_at).max)}"
+        "Done #{short_date(step.completed_at)}"
       elsif step.due_on
         "Due #{step.due_on.strftime("%b %-d")}"
       end

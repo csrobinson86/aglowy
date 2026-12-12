@@ -87,7 +87,7 @@ class GoalStepComponentTest < ViewComponent::TestCase
 
   test "an everyone step the viewer may tick posts done together" do
     step = preloaded(:read_luke)
-    render_inline(GoalStepComponent.new(step:, tickable: [ nil ]))
+    render_inline(GoalStepComponent.new(step:, viewer: GoalStepComponent::Viewer.new(tickable: [ nil ])))
 
     assert_selector "form[method=post][action='#{completions_path(step)}'] input[type=checkbox]:not([disabled]):not([checked])"
     assert_selector "form[data-turbo-frame=_top] input[data-action='change->goal-step#tick']"
@@ -96,7 +96,7 @@ class GoalStepComponentTest < ViewComponent::TestCase
 
   test "a done step the viewer may tick unticks by deleting its tick" do
     step = preloaded(:read_matthew)
-    render_inline(GoalStepComponent.new(step:, tickable: [ nil ]))
+    render_inline(GoalStepComponent.new(step:, viewer: GoalStepComponent::Viewer.new(tickable: [ nil ])))
 
     tick = goal_step_completions(:read_matthew_together)
     assert_selector "form[action='#{completions_path(step)}/#{tick.id}'] input[name=_method][value=delete]", visible: :all
@@ -105,7 +105,7 @@ class GoalStepComponentTest < ViewComponent::TestCase
 
   test "a step for one person ticks their part" do
     step = preloaded(:share_learned)
-    render_inline(GoalStepComponent.new(step:, tickable: [ users(:spouse).id ]))
+    render_inline(GoalStepComponent.new(step:, viewer: GoalStepComponent::Viewer.new(tickable: [ users(:spouse).id ])))
 
     assert_selector "form[method=post][action='#{completions_path(step)}?user_id=#{users(:spouse).id}'] input[type=checkbox]"
     assert_no_selector "[role=group]"
@@ -113,7 +113,7 @@ class GoalStepComponentTest < ViewComponent::TestCase
 
   test "a step for two people has a toggle each, and the checkbox only shows progress" do
     step = preloaded(:parables)
-    render_inline(GoalStepComponent.new(step:, tickable: [ users(:eli).id, users(:sofia).id ]))
+    render_inline(GoalStepComponent.new(step:, viewer: GoalStepComponent::Viewer.new(tickable: [ users(:eli).id, users(:sofia).id ])))
 
     assert_selector "input[type=checkbox][disabled]"
     assert_no_selector "form input[type=checkbox]"
@@ -124,13 +124,13 @@ class GoalStepComponentTest < ViewComponent::TestCase
   end
 
   test "the toggle just pressed gets focus back when its row is redrawn" do
-    render_inline(GoalStepComponent.new(step: preloaded(:parables), tickable: [ users(:eli).id, users(:sofia).id ], focused: users(:sofia).id))
+    render_inline(GoalStepComponent.new(step: preloaded(:parables), viewer: GoalStepComponent::Viewer.new(tickable: [ users(:eli).id, users(:sofia).id ]), focused: users(:sofia).id))
 
     assert_selector "button[autofocus]", count: 1, text: "Sofia Child"
   end
 
   test "a child's own steps are highlighted, and only their own toggle is enabled" do
-    render_inline(GoalStepComponent.new(step: preloaded(:parables), tickable: [ users(:eli).id ], highlighted: true))
+    render_inline(GoalStepComponent.new(step: preloaded(:parables), viewer: GoalStepComponent::Viewer.new(tickable: [ users(:eli).id ], highlighted: true)))
 
     assert_selector ".goal-step--yours"
     assert_selector "form button[aria-pressed=true]:not([disabled])", text: "Eli Child done"
@@ -158,7 +158,7 @@ class GoalStepComponentTest < ViewComponent::TestCase
     goal_steps(:read_luke).update!(family_study: study)
     first_session = study.sessions.order(:recurrence_at).first
 
-    render_inline(GoalStepComponent.new(step: preloaded(:read_luke), schedulable: true))
+    render_inline(GoalStepComponent.new(step: preloaded(:read_luke), viewer: GoalStepComponent::Viewer.new(schedulable: true)))
 
     session_path = "/#{households(:home).id}/family_studies/#{study.id}/sessions/#{first_session.id}"
     assert_selector "a[href='#{session_path}'][data-turbo-frame=_top]", text: "Family study · Tue, Feb 2"
@@ -168,7 +168,7 @@ class GoalStepComponentTest < ViewComponent::TestCase
 
   test "schedulable" do
     step = preloaded(:read_luke)
-    render_inline(GoalStepComponent.new(step:, schedulable: true))
+    render_inline(GoalStepComponent.new(step:, viewer: GoalStepComponent::Viewer.new(schedulable: true)))
 
     assert_selector "a[href='/#{households(:home).id}/family_studies/new?goal_step_id=#{step.id}'][data-turbo-frame=_top]", text: "Schedule as a family study"
     assert_selector "a svg.octicon-calendar"
@@ -176,24 +176,24 @@ class GoalStepComponentTest < ViewComponent::TestCase
   end
 
   test "not schedulable for a child" do
-    render_inline(GoalStepComponent.new(step: preloaded(:read_luke), schedulable: false))
+    render_inline(GoalStepComponent.new(step: preloaded(:read_luke), viewer: GoalStepComponent::Viewer.new(schedulable: false)))
 
     assert_no_link "Schedule as a family study"
   end
 
   test "not schedulable when the step is done or the goal is finished" do
-    render_inline(GoalStepComponent.new(step: preloaded(:read_matthew), schedulable: true))
+    render_inline(GoalStepComponent.new(step: preloaded(:read_matthew), viewer: GoalStepComponent::Viewer.new(schedulable: true)))
     assert_no_link "Schedule as a family study"
 
     goals(:gospels).archive(by: users(:spouse))
-    render_inline(GoalStepComponent.new(step: preloaded(:read_luke), schedulable: true))
+    render_inline(GoalStepComponent.new(step: preloaded(:read_luke), viewer: GoalStepComponent::Viewer.new(schedulable: true)))
     assert_no_link "Schedule as a family study"
   end
 
   test "a personal goal's step is never schedulable" do
     step = goals(:spouse_bible_reading).add_step(title: "Read Genesis")
 
-    render_inline(GoalStepComponent.new(step: Goal.preloaded.find(step.goal_id).steps.sole, schedulable: true))
+    render_inline(GoalStepComponent.new(step: Goal.preloaded.find(step.goal_id).steps.sole, viewer: GoalStepComponent::Viewer.new(schedulable: true)))
 
     assert_no_link "Schedule as a family study"
   end
@@ -202,7 +202,7 @@ class GoalStepComponentTest < ViewComponent::TestCase
     goal = goals(:spouse_bible_reading)
     goal.add_step(title: "Read Genesis", due_on: Date.new(2026, 12, 31))
 
-    render_inline(GoalStepComponent.new(step: Goal.preloaded.find(goal.id).steps.sole, household: households(:home), tickable: [ nil ]))
+    render_inline(GoalStepComponent.new(step: Goal.preloaded.find(goal.id).steps.sole, viewer: GoalStepComponent::Viewer.new(tickable: [ nil ]), household: households(:home)))
 
     assert_selector "form[action='/#{households(:home).id}/goals/#{goal.id}/steps/#{goal.steps.sole.id}/completions'] input[type=checkbox]:not([disabled])"
     assert_selector ".goal-step__meta", exact_text: "Due Dec 31"
@@ -215,7 +215,7 @@ class GoalStepComponentTest < ViewComponent::TestCase
     goal = goals(:spouse_bible_reading)
     goal.add_step(title: "Read Genesis", due_on: Date.new(2026, 12, 31)).tick(for: nil, by: users(:spouse))
 
-    render_inline(GoalStepComponent.new(step: Goal.preloaded.find(goal.id).steps.sole, household: households(:home), tickable: [ nil ]))
+    render_inline(GoalStepComponent.new(step: Goal.preloaded.find(goal.id).steps.sole, viewer: GoalStepComponent::Viewer.new(tickable: [ nil ]), household: households(:home)))
 
     assert_selector "input[type=checkbox][checked]"
     assert_selector ".goal-step__meta", exact_text: "Done · Nov 14"
@@ -227,11 +227,24 @@ class GoalStepComponentTest < ViewComponent::TestCase
     goal.add_step(title: "Read Exodus")
 
     Goal.preloaded.find(goal.id).steps.each do |step|
-      render_inline(GoalStepComponent.new(step:, household: households(:home), read_only: true))
+      render_inline(GoalStepComponent.new(step:, viewer: GoalStepComponent::Viewer.new(read_only: true), household: households(:home)))
 
       assert_no_selector "input, button:not(.goal-step__open), form"
       assert_selector "svg[aria-label='#{step.done? ? "Done" : "Not done"}']"
     end
+  end
+
+  test "the default viewer is a stranger's: no enabled tick box, no enabled toggle and no Schedule" do
+    %i[ read_luke parables ].each do |name|
+      render_inline(GoalStepComponent.new(step: preloaded(name)))
+
+      assert_no_selector "input[type=checkbox]:not([disabled])"
+      assert_no_selector "button.goal-step__part:not([disabled])"
+      assert_no_selector "form"
+      assert_no_link "Schedule as a family study"
+    end
+    # A step for two people still shows each person's toggle, disabled, so the stranger sees who's done.
+    assert_selector "button.goal-step__part[disabled]", count: 2
   end
 
   # On a phone (docs/design/phone.md, A goal; story #411).
@@ -262,24 +275,24 @@ class GoalStepComponentTest < ViewComponent::TestCase
 
   test "a phone row's box is the viewer's own part of a named step, and no one else's" do
     step = preloaded(:parables)
-    render_inline(GoalStepComponent.new(step:, tickable: [ users(:eli).id, users(:sofia).id ], viewer: users(:sofia)))
+    render_inline(GoalStepComponent.new(step:, viewer: GoalStepComponent::Viewer.new(user: users(:sofia), tickable: [ users(:eli).id, users(:sofia).id ])))
 
     assert_selector ".d-none.d-md-block input[type=checkbox][disabled]"
     assert_selector ".d-md-none form[method=post][action='#{completions_path(step)}?user_id=#{users(:sofia).id}'] input[type=checkbox]:not([checked])"
     assert_selector "label.sr-only", text: "Mark your part of Find three parables and explain one done"
     assert_no_selector ".goal-step__no-box"
 
-    render_inline(GoalStepComponent.new(step:, tickable: [ users(:eli).id, users(:sofia).id ], viewer: users(:spouse)))
+    render_inline(GoalStepComponent.new(step:, viewer: GoalStepComponent::Viewer.new(user: users(:spouse), tickable: [ users(:eli).id, users(:sofia).id ])))
     assert_no_selector ".d-md-none input[type=checkbox]"
     assert_selector ".goal-step__no-box.d-md-none"
   end
 
   test "a phone row shares the desktop's box when it ticks the same part, and has none for someone who can't tick it" do
-    render_inline(GoalStepComponent.new(step: preloaded(:read_luke), tickable: [ nil ], viewer: users(:spouse)))
+    render_inline(GoalStepComponent.new(step: preloaded(:read_luke), viewer: GoalStepComponent::Viewer.new(user: users(:spouse), tickable: [ nil ])))
     assert_selector "input[type=checkbox]", count: 1
     assert_no_selector ".d-none.d-md-block input[type=checkbox]"
 
-    render_inline(GoalStepComponent.new(step: preloaded(:draw_map), tickable: [ users(:eli).id ], viewer: users(:spouse)))
+    render_inline(GoalStepComponent.new(step: preloaded(:draw_map), viewer: GoalStepComponent::Viewer.new(user: users(:spouse), tickable: [ users(:eli).id ])))
     assert_selector ".d-none.d-md-block form input[type=checkbox]"
     assert_selector ".goal-step__no-box"
   end

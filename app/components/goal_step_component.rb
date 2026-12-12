@@ -9,30 +9,32 @@
 # tick from the row, or none (docs/design/phone.md, A goal; frames phone-goal.png and phone-family-goal.png). The "›"
 # opens the step's panel, GoalStepPanelComponent in a Dialog with panel_id.
 class GoalStepComponent < ApplicationComponent
+  # Who's looking and what they may do with the step (GoalsHelper#goal_step_viewer). The default is a stranger's view,
+  # with nothing to tick and no controls.
+  # user: who's looking, whose own part of a named step their phone row ticks.
+  # tickable: the parts they may tick (Goal::Step#parts the policy allows), so the rest are disabled.
+  # schedulable: they may schedule the step as a family study (heads and adults, frame milestone-goal.png).
+  # read_only: a personal goal shared with them, which shows its steps like a finished goal's, without controls.
+  # highlighted: the step is their own, for someone who may tick only their own (frame milestone-goal-child.png).
+  Viewer = Data.define(:user, :tickable, :schedulable, :read_only, :highlighted) do
+    def initialize(user: nil, tickable: [], schedulable: false, read_only: false, highlighted: false) = super
+  end
+
   renders_one :edit_form
 
   attr_reader :step, :household
 
-  delegate :done?, :everyone?, to: :step
+  delegate :done?, :everyone?, :people, to: :step
 
   # household: the one whose pages the step is shown in. A personal goal has none of its own, so its page passes it.
   # editing: show the edit form instead of the row, as when a save comes back with an error.
-  # tickable: the parts the viewer may tick (Goal::Step#parts the policy allows), so the rest are disabled.
-  # highlighted: the step is the viewer's own, for someone who may tick only their own (frame milestone-goal-child.png).
-  # schedulable: the viewer may schedule the step as a family study (heads and adults, frame milestone-goal.png).
-  # read_only: a personal goal shared with the viewer, which shows its steps like a finished goal's, without controls.
-  # viewer: who's looking, whose own part of a named step their phone row ticks.
   # focused: whose toggle was just pressed. Turbo disables a pressed button while it submits, which drops its focus,
   # and focuses an autofocus element in the Turbo Stream that answers, so the redrawn toggle gets it back.
-  def initialize(step:, household: step.goal.household, editing: false, tickable: [], highlighted: false, schedulable: false, read_only: false, viewer: nil, focused: nil)
+  def initialize(step:, viewer: Viewer.new, household: step.goal.household, editing: false, focused: nil)
     @step = step
     @viewer = viewer
-    @read_only = read_only
     @household = household
     @editing = editing
-    @tickable = tickable
-    @highlighted = highlighted
-    @schedulable = schedulable
     @focused = focused
   end
 
@@ -45,18 +47,18 @@ class GoalStepComponent < ApplicationComponent
   end
 
   def highlighted?
-    @highlighted
+    @viewer.highlighted
   end
 
   # A completed or archived goal takes no ticks, and nor does a goal shared with the viewer, so its steps
   # show only what's done, without controls.
   def ticking?
-    goal.open? && !@read_only
+    goal.open? && !@viewer.read_only
   end
 
   # A family goal's open, undone step with no study yet (docs/design/goals.md, "Schedule a step as a study").
   def schedulable?
-    @schedulable && goal.family? && ticking? && !done? && study.nil?
+    @viewer.schedulable && goal.family? && ticking? && !done? && study.nil?
   end
 
   def schedule_path
@@ -90,13 +92,13 @@ class GoalStepComponent < ApplicationComponent
   end
 
   def tickable?(user_id)
-    user_id.in?(@tickable)
+    user_id.in?(@viewer.tickable)
   end
 
   # The part a phone row ticks: done together on an Everyone step, or the viewer's own part of a named step. Anyone
   # the policy doesn't let tick it gets no box in the row (docs/design/phone.md, A goal, Steps).
   def phone_part
-    everyone? ? nil : @viewer&.id
+    everyone? ? nil : @viewer.user&.id
   end
 
   def phone_tickable?
@@ -124,14 +126,9 @@ class GoalStepComponent < ApplicationComponent
     end
   end
 
-  # Some of a named step's people have ticked, not all.
+  # Some of a named step's people have ticked, not all. The Stimulus controller reads it.
   def mixed?
-    !everyone? && !done? && step.completions.any?
-  end
-
-  # Everyone on a family goal is every active member.
-  def people
-    everyone? ? step.goal.assignable_users : step.assignments.map(&:user)
+    step.partly_done?
   end
 
   # "Everyone · Due Feb 15", "Eli · Done by Eli · Jan 18", "Eli and Sofia · Eli done · waiting on Sofia · Due Feb 28".
@@ -162,15 +159,11 @@ class GoalStepComponent < ApplicationComponent
 
     def status
       if done?
-        [ done_text, short_date(step.completions.map(&:created_at).max) ]
+        [ done_text, short_date(step.completed_at) ]
       elsif mixed?
-        ticked, waiting = ticked_and_waiting
+        ticked, waiting = step.done_and_waiting
         [ "#{names(ticked)} done", "waiting on #{names(waiting)}" ]
       end
-    end
-
-    def ticked_and_waiting
-      people.partition { step.done_for?(it) }
     end
 
     def phone_for_text
@@ -179,9 +172,9 @@ class GoalStepComponent < ApplicationComponent
 
     def phone_status
       if done?
-        "done #{short_date(step.completions.map(&:created_at).max)}"
+        "done #{short_date(step.completed_at)}"
       elsif mixed?
-        ticked, waiting = ticked_and_waiting
+        ticked, waiting = step.done_and_waiting
         "#{first_names(ticked)} done, waiting on #{first_names(waiting)}"
       elsif step.due_on
         "due #{step.due_on.strftime("%b %-d")}"
