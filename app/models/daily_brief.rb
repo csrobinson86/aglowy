@@ -10,6 +10,8 @@ class DailyBrief < ApplicationRecord
   MAX_WRITINGS = 6
   # The evening questions open at 6:00 PM in the person's zone (This evening).
   EVENING_OPENS_AT = 18
+  # The brief's sections in the page's order (The brief). The page, its flow, From this morning and Keep in Notes walk it.
+  SECTION_ORDER = %i[ daily_text reading quality appreciation focus faith ].freeze
 
   belongs_to :user
   # Oldest first. Deleting a brief deletes its writings' chats, and the database the writings with them.
@@ -118,6 +120,11 @@ class DailyBrief < ApplicationRecord
     focus_areas.select(&:role?)
   end
 
+  # The sections on in the brief's copy of the plan, in SECTION_ORDER.
+  def shown_sections
+    SECTION_ORDER.select { shown_section?(it) }
+  end
+
   # The goals linked to its focus areas, by focus area id, read from the live plan when the page renders rather than
   # from the copy (the story, #310): a goal's next step changes through the day, and one completed, archived or deleted
   # since isn't shown. Nothing about a goal is in the copy, so none of it is ever sent to the AI (Trap 2).
@@ -187,6 +194,18 @@ class DailyBrief < ApplicationRecord
         [ :busy, "This brief is being written" ]
       elsif writings_left.zero?
         [ :limit, "No more today" ]
+      end
+    end
+
+    # The one place each section's rule is written: three by the plan's sections, the quality and appreciation by their
+    # focus area, and Your focus by its role focus areas.
+    def shown_section?(name)
+      case name
+      when :daily_text, :reading then section?(name)
+      when :quality then quality_area.present?
+      when :appreciation then appreciation_area.present?
+      when :focus then role_areas.any?
+      when :faith then section?(:faith_example)
       end
     end
 

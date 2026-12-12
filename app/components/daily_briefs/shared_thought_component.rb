@@ -18,7 +18,7 @@ class DailyBriefs::SharedThoughtComponent < ApplicationComponent
   end
 
   def reading
-    Bible::Reference.parse(@writing.section(:reading)&.dig("passage"))
+    Bible::Reference.parse(@writing.reading_passage)
   end
 
   # Nil when the checks left both of its fields empty.

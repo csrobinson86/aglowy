@@ -243,6 +243,26 @@ class DailyBrief::WritingTest < ActiveSupport::TestCase
     assert_equal newer, @brief.reload.writing
   end
 
+  test "faith_example_names joins the examples' names with and, and is nil with none" do
+    names = ->(examples) { DailyBrief::Writing.new(result: { "faith" => { "examples" => examples } }).faith_example_names }
+
+    assert_equal "Ruth", names.([ { "name" => "Ruth" } ])
+    assert_equal "Ruth and Naomi", names.([ { "name" => "Ruth" }, { "name" => "Naomi" } ])
+    assert_equal "Ruth, Naomi and Boaz", names.([ { "name" => "Ruth" }, { "name" => "Naomi" }, { "name" => "Boaz" } ])
+    assert_nil names.([])
+    assert_nil DailyBrief::Writing.new(result: { "thread" => "A thread." }).faith_example_names
+  end
+
+  test "reading_passage and quality_name read the AI's section, and are nil without it" do
+    writing = DailyBrief::Writing.new(result: { "reading" => { "passage" => "Matthew 16:21-23" }, "quality" => { "name" => "Patience" } })
+    without = DailyBrief::Writing.new(result: { "thread" => "A thread." })
+
+    assert_equal "Matthew 16:21-23", writing.reading_passage
+    assert_equal "Patience", writing.quality_name
+    assert_nil without.reading_passage
+    assert_nil without.quality_name
+  end
+
   test "progress lines go to the writing's own stream, never its text: writing at the first chunk, checking once the reply is in, then a refresh" do
     ask = lambda do |*, stream:, **|
       stream.call(RubyLLM::Chunk.new(role: :assistant, content: "{\"thread\": \"Patience"))

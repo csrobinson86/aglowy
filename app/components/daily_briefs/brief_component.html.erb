@@ -1,0 +1,17 @@
+<div class="daily-brief">
+  <% sections_in(:daily_text, :reading).each do |section| %>
+    <%= render section %>
+  <% end %>
+
+  <% if pair.any? %>
+    <div class="daily-brief__pair">
+      <% pair.each do |section| %>
+        <%= render section %>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% sections_in(:focus, :faith).each do |section| %>
+    <%= render section %>
+  <% end %>
+</div>

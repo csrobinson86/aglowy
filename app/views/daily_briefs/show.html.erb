@@ -31,7 +31,7 @@
       <% if @evening %>
         <%= render "daily_briefs/evening", brief: @brief, writing:, open: @brief.evening_open?(Time.current) %>
       <% else %>
-        <%= render "daily_briefs/brief", brief: @brief, writing: %>
+        <%= render DailyBriefs::BriefComponent.new(brief: @brief, writing:) %>
       <% end %>
       <%= render "daily_briefs/writings/actions", brief: @brief, latest:, today:, write_now: params[:write] == "first" %>
     <% end %>

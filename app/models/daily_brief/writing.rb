@@ -40,4 +40,19 @@ class DailyBrief::Writing < ApplicationRecord
   def section(name)
     result&.dig(name.to_s)
   end
+
+  # "Ruth and Naomi": the faith examples' names, or nil with none.
+  def faith_example_names
+    Array(section(:faith)&.dig("examples")).pluck("name").to_sentence(two_words_connector: " and ", last_word_connector: " and ").presence
+  end
+
+  # "Matthew 16:21-23": the one passage it chose from the day's books.
+  def reading_passage
+    section(:reading)&.dig("passage")
+  end
+
+  # "Patience": the quality it chose from the day's.
+  def quality_name
+    section(:quality)&.dig("name")
+  end
 end

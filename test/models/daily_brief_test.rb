@@ -341,6 +341,24 @@ class DailyBriefTest < ActiveSupport::TestCase
     assert_predicate brief.writings.last, :failed?
   end
 
+  # The brief's sections in the page's order (docs/design/daily-brief.md, The brief): the page, its flow, This evening's
+  # From this morning and Keep in Notes all walk this list.
+  test "shown_sections is all six in order, and leaves out only the one that's off in the brief's copy" do
+    assert_equal %i[ daily_text reading quality appreciation focus faith ], @plan.prepare_brief.shown_sections
+
+    { daily_text: ->(plan) { plan["sections"] -= [ "daily_text" ] },
+      reading: ->(plan) { plan["sections"] -= [ "reading" ] },
+      quality: ->(plan) { plan["focus_areas"].reject! { it["kind"] == "quality" } },
+      appreciation: ->(plan) { plan["focus_areas"].reject! { it["kind"] == "appreciation" } },
+      focus: ->(plan) { plan["focus_areas"].reject! { it["kind"] == "role" } },
+      faith: ->(plan) { plan["sections"] -= [ "faith_example" ] } }.each do |off, turn_off|
+      brief = DailyBrief.find(@plan.prepare_brief.id)
+      turn_off.(brief.plan)
+
+      assert_equal DailyBrief::SECTION_ORDER - [ off ], brief.shown_sections, "#{off} off"
+    end
+  end
+
   test "latest_writing is the newest of any status, and nil with none" do
     brief = @plan.prepare_brief
     assert_nil brief.latest_writing
