@@ -36,15 +36,14 @@ class DailyBriefs::HomeCardComponent < ApplicationComponent
 
   private
     def reading
-      writing&.section(:reading)&.dig("passage") || brief.day.reading
+      writing&.reading_passage || brief.day.reading
     end
 
     def quality
-      writing&.section(:quality)&.dig("name") || brief.topic_for(brief.quality_area)
+      writing&.quality_name || brief.topic_for(brief.quality_area)
     end
 
     def examples
-      names = Array(writing&.section(:faith)&.dig("examples")).pluck("name")
-      names.to_sentence(two_words_connector: " and ", last_word_connector: " and ").presence || brief.day.examples
+      writing&.faith_example_names || brief.day.examples
     end
 end
