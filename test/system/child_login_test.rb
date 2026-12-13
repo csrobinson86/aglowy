@@ -62,4 +62,16 @@ class ChildLoginTest < ApplicationSystemTestCase
     assert_accessible
     capture_screens("child-password-link")
   end
+
+  test "an expired password link says so, and points to sign in" do
+    token = identities(:eli).generate_token_for(:password_setup)
+
+    travel 12.hours + 1.second do
+      visit edit_password_setup_url(token:)
+
+      assert_selector "h1", text: "This link can't be used"
+      assert_link "Go to sign in", href: new_identity_session_path
+      assert_accessible
+    end
+  end
 end
