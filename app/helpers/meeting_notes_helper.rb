@@ -61,12 +61,6 @@ module MeetingNotesHelper
     counts.join(", ").presence || "Nothing written yet"
   end
 
-  # "Private", or who can read it: "Shared with The Rivera household" (frames life-and-ministry-note.png, share-dialog.png).
-  # Every household it's shared with, not just this one, so a note never reads "Private" while others can read it.
-  def meeting_note_sharing_label(note)
-    note.shared_households.any? ? "Shared with #{note.shared_households.map(&:name).to_sentence}" : "Private"
-  end
-
   # The hint beside "Save notes".
   def meeting_note_save_hint(note)
     if note.shared_households.any?

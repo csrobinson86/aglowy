@@ -4,7 +4,8 @@ class ApplicationController < ActionController::Base
   # Every page but the ones an email links to, which must work from any mail client or old browser.
   allow_browser versions: :modern, unless: :any_browser?
 
-  layout :layout_for_request
+  # Pages outside a household, Devise's among them (docs/design/app-shell.md, Two layouts).
+  layout "focused"
 
   before_action :authenticate_identity!, unless: :devise_controller?
   before_action :set_current_identity
@@ -38,12 +39,6 @@ class ApplicationController < ActionController::Base
 
   def not_authorized
     redirect_to (Current.household ? household_root_path : root_path), alert: "You can't do that in this household.", status: :see_other
-  end
-
-  # Devise's pages have no household (docs/design/app-shell.md, Two layouts).
-  # Rails' layout takes no if:, so a method picks it.
-  def layout_for_request
-    devise_controller? ? "focused" : "application"
   end
 
   def skip_authorization?

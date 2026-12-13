@@ -71,6 +71,10 @@ Rails.application.configure do
   # Annotate rendered view with file names.
   config.action_view.annotate_rendered_view_with_filenames = true
 
+  # Component previews (/rails/view_components) in the design system's layout, with the app's CSS and JS. There is no
+  # application layout (docs/design/app-shell.md, Two layouts).
+  config.view_component.previews.default_layout = "design_system"
+
   # Uncomment if you wish to allow Action Cable access from any origin.
   # config.action_cable.disable_request_forgery_protection = true
 

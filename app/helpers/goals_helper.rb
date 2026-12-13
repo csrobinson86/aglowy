@@ -35,8 +35,7 @@ module GoalsHelper
     return unless goal.personal?
 
     if policy(goal).share?
-      households = goal.shared_households
-      households.any? ? [ :people, "Shared with #{households.map(&:name).to_sentence}" ] : [ :lock, "Private" ]
+      [ goal.shared_households.any? ? :people : :lock, sharing_label(goal) ]
     else
       [ :people, "Shared by #{goal.user.name}" ]
     end
