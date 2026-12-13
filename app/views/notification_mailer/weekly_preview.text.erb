@@ -1,11 +1,11 @@
 <% first, last = preview.days.first, preview.days.last %>
 <%= @notification.title %>
-<%= first.strftime("%A, %B %-d") %> to <%= last.strftime("%A, %B %-d") %>.
+<%= l(first, format: :weekday_month_day) %> to <%= l(last, format: :weekday_month_day) %>.
 
 <% preview.days_with_items.each do |date, items| %>
-<%= date.strftime("%A") %>
+<%= l(date, format: :weekday) %>
 <% items.each do |item| %>
-- <%= item.title %>, <%= item.all_day ? "all day" : item.starts_at.strftime("%-l:%M %p") %><%= " (#{item.subtitle})" if item.subtitle %>
+- <%= item.title %>, <%= item.all_day ? "all day" : l(item.starts_at, format: :clock_with_meridiem) %><%= " (#{item.subtitle})" if item.subtitle %>
 <% end %>
 
 <% end %>

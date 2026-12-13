@@ -40,7 +40,7 @@
       <% end %>
       <% subhead.with_description { meeting_part_when(meeting_part.meeting_on, Current.user.today) } %>
     <% else %>
-      <% subhead.with_description { "#{meeting_part.meeting_on.strftime("%A, %B %-d")} · Midweek meeting · shared by #{meeting_part.user.name}" } %>
+      <% subhead.with_description { "#{l(meeting_part.meeting_on, format: :weekday_month_day)} · Midweek meeting · shared by #{meeting_part.user.name}" } %>
     <% end %>
   <% end %>
 

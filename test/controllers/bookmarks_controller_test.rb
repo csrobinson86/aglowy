@@ -33,6 +33,17 @@ class BookmarksControllerTest < ActionDispatch::IntegrationTest
     assert_select "main p", text: /Bookmark a page or scripture with the bookmark button beside it in a personal study or a note./
   end
 
+  test "index: a bookmark's date has no padded day" do
+    travel_to Time.utc(2026, 11, 5, 12) do
+      users(:head).bookmark(url: ARTICLE["url"], source: @study)
+    end
+    sign_in identities(:head)
+
+    get household_bookmarks_path(household_id: @home)
+
+    assert_select "main .Box-row", text: /No collection · Nov 5\b/
+  end
+
   test "index: a bookmark whose study was deleted shows no from" do
     personal_studies(:head_suffering).destroy!
     sign_in identities(:head)

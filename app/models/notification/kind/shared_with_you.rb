@@ -17,8 +17,8 @@ class Notification::Kind::SharedWithYou < Notification::Kind
   def body
     case subject
     when Goal then subject.title
-    when MeetingPart then "#{subject.kind_details.label} · #{subject.meeting_on.strftime("%A, %B %-d")}"
-    else "#{MeetingNote::TITLES.fetch(subject.kind)} · week of #{subject.week_of.strftime("%B %-d")}"
+    when MeetingPart then "#{subject.kind_details.label} · #{I18n.l(subject.meeting_on, format: :weekday_month_day)}"
+    else "#{MeetingNote::TITLES.fetch(subject.kind)} · week of #{I18n.l(subject.week_of, format: :month_day)}"
     end
   end
 

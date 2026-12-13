@@ -38,7 +38,7 @@ class DailyBriefs::BriefComponent < ApplicationComponent
 
     def daily_text_section
       text = written(:daily_text)
-      DailyBriefs::SectionComponent.new(kicker: "Daily text", title: text&.dig("reference") || brief.on.strftime("%A, %B %-d"),
+      DailyBriefs::SectionComponent.new(kicker: "Daily text", title: text&.dig("reference") || l(brief.on, format: :weekday_month_day),
         link: brief_link("Open #{text ? "today's text" : "the Daily text"} on wol.jw.org", brief.daily_text_url, "the text and its comment are read there"),
         rows: text ? [ brief_row("What's happening", text["happening"]), brief_row("What it teaches me about Jehovah", text["teaches"]),
                        brief_row("How I can use it today", text["apply"], brief_references(text["apply_scripture"])) ] : [])

@@ -6,7 +6,7 @@
 <% editable = policy(@study_session).update? %>
 <%= render(Primer::Beta::Breadcrumbs.new(mb: 2, display: [ :none, nil, :block ])) do |breadcrumbs| %>
   <% breadcrumbs.with_item(href: household_family_studies_path) { "Family studies" } %>
-  <% breadcrumbs.with_item(href: household_family_study_session_path(family_study_id: @family_study, id: @study_session)) { l(@study_session.local_scheduled_at, format: :session_breadcrumb) } %>
+  <% breadcrumbs.with_item(href: household_family_study_session_path(family_study_id: @family_study, id: @study_session)) { l(@study_session.local_scheduled_at, format: :short_month_day_year) } %>
 <% end %>
 <%= render BackRowComponent.new(href: household_family_studies_path, label: "Family studies") do |row| %>
   <% if editable %>

@@ -5,4 +5,4 @@ Hi,
 Accept the invitation:
 <%= @accept_url %>
 
-The link works until <%= l(@deadline, format: "%B %-d") %>, and only for <%= @invitation.email %>. If you weren't expecting this, you can ignore it.
+The link works until <%= l(@deadline, format: :month_day) %>, and only for <%= @invitation.email %>. If you weren't expecting this, you can ignore it.

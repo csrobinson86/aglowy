@@ -20,9 +20,9 @@ module MeetingNotesHelper
   # "Week of November 9–15", or "Week of October 26 – November 1" across a month; short: "Nov 9–15". The same seven
   # days as MeetingNote#display_week, without the year (docs/design/notes.md, Earlier, a week at a time).
   def meeting_week_label(week_of, short: false)
-    month = short ? "%b" : "%B"
+    format = short ? :short_month_day : :month_day
     last = week_of + 6
-    range = week_of.month == last.month ? "#{week_of.strftime("#{month} %-d")}–#{last.day}" : "#{week_of.strftime("#{month} %-d")} – #{last.strftime("#{month} %-d")}"
+    range = week_of.month == last.month ? "#{l(week_of, format:)}–#{last.day}" : "#{l(week_of, format:)} – #{l(last, format:)}"
     short ? range : "Week of #{range}"
   end
 

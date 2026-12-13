@@ -13,6 +13,6 @@
     <%= render(Primer::Beta::Button.new(tag: :a, href: household_daily_brief_plan_path)) { "Your plan" } %>
   <% end %>
   <% if brief %>
-    <% subhead.with_description { "#{brief.on.strftime("%A, %B %-d")} · Only you see this." } %>
+    <% subhead.with_description { "#{l(brief.on, format: :weekday_month_day)} · Only you see this." } %>
   <% end %>
 <% end %>

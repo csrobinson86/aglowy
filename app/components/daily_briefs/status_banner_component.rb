@@ -34,5 +34,5 @@ class DailyBriefs::StatusBannerComponent < ApplicationComponent
     "#{reason} Here are the parts from your plan."
   end
 
-  def weekday = brief.on.strftime("%A")
+  def weekday = l(brief.on, format: :weekday)
 end

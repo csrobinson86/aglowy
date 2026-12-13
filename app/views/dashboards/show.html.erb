@@ -5,7 +5,7 @@
 <%# On a phone New stays beside the title, and the household and date stay under it (docs/design/phone.md, Home). %>
 <%= render Primer::Beta::Subhead.new(classes: "page-header--phone-inline") do |subhead| %>
   <% subhead.with_heading(tag: :h1) { "Home" } %>
-  <% subhead.with_description { "#{Current.household.name} · #{Current.household.today.strftime("%A, %B %-d")}" } %>
+  <% subhead.with_description { "#{Current.household.name} · #{l(Current.household.today, format: :weekday_month_day)}" } %>
   <% new_menu = render("dashboards/new_menu") %>
   <% if new_menu.present? %>
     <% subhead.with_actions { new_menu } %>

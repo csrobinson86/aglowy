@@ -11,7 +11,7 @@
         <% end %>
         <%= render(Primer::Beta::Text.new(tag: :p, color: :muted, font_size: :small, mt: 3, mb: 0)) do %>
           <% if @user.emailable? %>
-            Emails go to <%= @user.identity.email %>. "Right away" sends when it happens; the rest wait for your daily summary at <%= @user.quiet_hours_end_in_database.strftime("%-l:%M %p") %>.
+            Emails go to <%= @user.identity.email %>. "Right away" sends when it happens; the rest wait for your daily summary at <%= l(@user.quiet_hours_end_in_database, format: :clock_with_meridiem) %>.
           <% elsif @user.child_somewhere? %>
             Children get notifications in Aglowy and on their phone, never by email.
           <% else %>

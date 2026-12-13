@@ -98,11 +98,11 @@ class MeetingNote < ApplicationRecord
 
     def date_range(first, last)
       if first.year != last.year
-        "#{first.strftime("%B %-d, %Y")}–#{last.strftime("%B %-d, %Y")}"
+        "#{I18n.l(first, format: :month_day_year)}–#{I18n.l(last, format: :month_day_year)}"
       elsif first.month != last.month
-        "#{first.strftime("%B %-d")}–#{last.strftime("%B %-d, %Y")}"
+        "#{I18n.l(first, format: :month_day)}–#{I18n.l(last, format: :month_day_year)}"
       else
-        "#{first.strftime("%B %-d")}–#{last.strftime("%-d, %Y")}"
+        "#{I18n.l(first, format: :month_day)}–#{I18n.l(last, format: :day_year)}"
       end
     end
 end

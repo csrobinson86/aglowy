@@ -6,7 +6,7 @@
 
   <% if @meeting %>
     <% content_for :helper_meeting, @meeting.title %>
-    <p class="meeting-helper__lead"><%= @meeting.title %> · <%= @meeting.starts_at.strftime("%A %-l:%M %p") %></p>
+    <p class="meeting-helper__lead"><%= @meeting.title %> · <%= l(@meeting.starts_at, format: :weekday) %> <%= l(@meeting.starts_at, format: :clock_with_meridiem) %></p>
     <%= primer_form_with(scope: :meeting_note, url: household_todays_meeting_path) do |f| %>
       <%= render TodaysMeetings::StartForm.new(f, kind: @meeting.kind, week_of: @meeting.week_of, label: "Start", scheme: :primary, size: :large, classes: "meeting-helper__button meeting-helper__button--big") %>
     <% end %>

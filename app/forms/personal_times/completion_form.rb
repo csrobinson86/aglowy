@@ -9,7 +9,7 @@ class PersonalTimes::CompletionForm < ApplicationForm
 
   form do |f|
     f.hidden(name: :on, value: @occurrence.on.iso8601) unless @occurrence.done?
-    f.check_box(name: :done, label: "Done: #{@occurrence.title}, #{@occurrence.on.strftime("%A")}", visually_hide_label: true,
+    f.check_box(name: :done, label: "Done: #{@occurrence.title}, #{I18n.l(@occurrence.on, format: :weekday)}", visually_hide_label: true,
                 checked: @occurrence.done?, autofocus: @focused, id: "personal_time_#{@occurrence.personal_time.id}_#{@occurrence.on.iso8601}_done")
   end
 end

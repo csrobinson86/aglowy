@@ -52,6 +52,6 @@ class Household::WeeklyPreview
     end
 
     def weekday(date)
-      date.strftime("%A")
+      I18n.l(date, format: :weekday)
     end
 end

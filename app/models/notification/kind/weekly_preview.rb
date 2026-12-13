@@ -14,7 +14,7 @@ class Notification::Kind::WeeklyPreview < Notification::Kind
   # "Your week in Rivera household: November 23 – 29", or "November 30 – December 6" across two months.
   def email_subject
     last = week_of + 6
-    "#{title}: #{week_of.strftime("%B %-d")} – #{last.strftime(week_of.month == last.month ? "%-d" : "%B %-d")}"
+    "#{title}: #{I18n.l(week_of, format: :month_day)} – #{(week_of.month == last.month ? last.day : I18n.l(last, format: :month_day))}"
   end
 
   def body

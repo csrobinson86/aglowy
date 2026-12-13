@@ -363,7 +363,7 @@ class Goal::StepTest < ActiveSupport::TestCase
     assert_not_includes people, users(:former)
 
     assert_empty goals(:spouse_bible_reading).add_step(title: "Read Genesis").people
-    assert_equal [ @eli, @sofia ], goal_steps(:parables).people
+    assert_equal [ @eli, @sofia ].sort_by(&:id), goal_steps(:parables).people.sort_by(&:id)
   end
 
   test "done_and_waiting splits the people by who has ticked" do

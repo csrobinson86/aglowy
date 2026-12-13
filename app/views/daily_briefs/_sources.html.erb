@@ -17,7 +17,7 @@
   <% end %>
   <%= render(Primer::Alpha::Banner.new(scheme: :warning, icon: :alert, my: 3)) { "AI can get things wrong. Check each point against its source." } %>
   <p class="text-small color-fg-muted mb-0">
-    <span class="color-fg-done text-bold">Written by AI</span> at <%= writing.updated_at.in_time_zone(Current.user.calendar_time_zone).strftime("%-l:%M %p") %>
+    <span class="color-fg-done text-bold">Written by AI</span> at <%= l(writing.updated_at.in_time_zone(Current.user.calendar_time_zone), format: :clock_with_meridiem) %>
     from your plan. It was sent your focus areas and today's row of your week, as you typed them. Aglowy adds no names, notes or goals.
     <%= render(Primer::Beta::Link.new(href: household_daily_brief_plan_path(anchor: "whats-sent"), underline: true)) { "What's sent" } %>
   </p>

@@ -7,7 +7,7 @@
 <%= render Primer::Beta::BorderBox.new do |box| %>
   <% box.with_body do %>
     <% if @meeting %>
-      <%= render(Primer::Beta::Heading.new(tag: :h2, font_size: 3)) { "#{@meeting.title} · #{@meeting.starts_at.strftime("%A %-l:%M %p")}" } %>
+      <%= render(Primer::Beta::Heading.new(tag: :h2, font_size: 3)) { "#{@meeting.title} · #{l(@meeting.starts_at, format: :weekday)} #{l(@meeting.starts_at, format: :clock_with_meridiem)}" } %>
       <p class="color-fg-muted mt-1 mb-3">Take notes as you go. They stay yours in every household.</p>
       <%= primer_form_with(scope: :meeting_note, url: household_todays_meeting_path) do |f| %>
         <%= render TodaysMeetings::StartForm.new(f, kind: @meeting.kind, week_of: @meeting.week_of, label: "Start my notes", scheme: :primary) %>

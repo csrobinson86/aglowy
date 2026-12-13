@@ -1,7 +1,8 @@
 <%= @notification.title %>
 <%= @notification.body %>
 
-<%= @household.name %>: family study, <%= @notification.subject.local_scheduled_at.strftime("%A, %B %-d at %-l:%M %p") %>
+<% at = @notification.subject.local_scheduled_at -%>
+<%= @household.name %>: family study, <%= l(at, format: :weekday_month_day) %> at <%= l(at, format: :clock_with_meridiem) %>
 
 Choose a topic:
 <%= @open_url %>

@@ -56,7 +56,7 @@ class StudyGuide < ApplicationRecord
   # any reference written in the text, as the note's own saves would. Nothing links it back, so it stays when the guide
   # is purged; keeping it twice makes two.
   def keep_as_note
-    user.personal_notes.new(title: "Study guide · Week of #{week_of.strftime("%B %-d")}", body: note_html).tap do |note|
+    user.personal_notes.new(title: "Study guide · Week of #{I18n.l(week_of, format: :month_day)}", body: note_html).tap do |note|
       note.link_scriptures
       note.save!
     end

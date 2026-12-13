@@ -24,6 +24,6 @@ class Settings::MeetingHelperForm < ApplicationForm
     def turned_on(switch)
       return unless switch
 
-      " Turned on by #{switch.enabled_by.name} on #{switch.created_at.in_time_zone(switch.household.time_zone).strftime("%B %-d")}."
+      " Turned on by #{switch.enabled_by.name} on #{I18n.l(switch.created_at.in_time_zone(switch.household.time_zone), format: :month_day)}."
     end
 end

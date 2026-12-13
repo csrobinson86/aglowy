@@ -1,5 +1,5 @@
 <% content_for :helper_title, "Get ready" %>
-<% content_for :helper_meeting, "Week of #{@week_of.strftime("%B %-d")}" %>
+<% content_for :helper_meeting, "Week of #{l(@week_of, format: :month_day)}" %>
 
 <%# Her Get ready page (frame tablet-prep-week.png): a tile for each of this week's meetings, the next first. %>
 <div class="meeting-helper__content meeting-prep">
@@ -15,7 +15,7 @@
           <%= meeting_prep_tile_icon(meeting.kind) %>
           <div>
             <h2 class="meeting-prep__tile-title"><%= meeting.title %></h2>
-            <p class="meeting-prep__tile-time"><%= meeting.starts_at.strftime("%A · %-l:%M %p") %></p>
+            <p class="meeting-prep__tile-time"><%= l(meeting.starts_at, format: :weekday) %> · <%= l(meeting.starts_at, format: :clock_with_meridiem) %></p>
           </div>
         </div>
         <div class="meeting-prep__tile-footer">

@@ -47,7 +47,7 @@ class GoalStepPanelComponent < GoalStepComponent
       if done?
         "Done #{short_date(step.completed_at)}"
       elsif step.due_on
-        "Due #{step.due_on.strftime("%b %-d")}"
+        "Due #{l(step.due_on, format: :short_month_day)}"
       end
     end
 end

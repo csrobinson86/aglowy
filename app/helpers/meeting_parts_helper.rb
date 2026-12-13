@@ -1,7 +1,7 @@
 module MeetingPartsHelper
   # "Thursday, December 3 · Midweek meeting · in 16 days", under a part's heading (docs/design/meeting-parts.md, A part).
   def meeting_part_when(meeting_on, today)
-    [ meeting_on.strftime("%A, %B %-d"), "Midweek meeting", meeting_part_days_away((meeting_on - today).to_i) ].join(" · ")
+    [ l(meeting_on, format: :weekday_month_day), "Midweek meeting", meeting_part_days_away((meeting_on - today).to_i) ].join(" · ")
   end
 
   # "Private" or "Shared with <households>" beside the owner's own part.

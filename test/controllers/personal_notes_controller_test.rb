@@ -455,6 +455,15 @@ class PersonalNotesControllerTest < ActionDispatch::IntegrationTest
     assert_select "dialog#delete-personal-note"
   end
 
+  test "show: the day it was created has no padded day" do
+    @note.update_column(:created_at, Time.utc(2026, 11, 5, 12))
+    sign_in identities(:head)
+
+    get household_personal_note_path(household_id: @home, id: @note)
+
+    assert_select "main", text: /Created November 5, 2026/
+  end
+
   test "show escapes the title, collection and tags, and a note with no color or collection shows neither" do
     note = personal_notes(:head_family_worship)
     note.update!(title: "<b>Bold</b> plans")

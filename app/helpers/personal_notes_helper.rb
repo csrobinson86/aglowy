@@ -12,7 +12,7 @@ module PersonalNotesHelper
   def note_row_line(personal_note)
     today = Current.household.today
     edited_on = personal_note.updated_at.in_time_zone(Current.household.time_zone).to_date
-    date = edited_on == today ? "today" : edited_on.strftime(edited_on.year == today.year ? "%b %-d" : "%b %-d, %Y")
+    date = edited_on == today ? "today" : l(edited_on, format: edited_on.year == today.year ? :short_month_day : :short_month_day_year)
     [ personal_note.collection&.name, date, personal_note.plain_text.truncate(160) ].compact_blank.join(" · ")
   end
 end

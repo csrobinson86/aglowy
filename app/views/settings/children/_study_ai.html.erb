@@ -20,7 +20,7 @@
               <% if child.user.identity.nil? %>
                 Needs a login first
               <% elsif grant %>
-                Turned on by <%= grant.granted_by.first_name %> on <%= grant.created_at.in_time_zone(Current.household.time_zone).strftime("%B %-d") %>
+                Turned on by <%= grant.granted_by.first_name %> on <%= l(grant.created_at.in_time_zone(Current.household.time_zone), format: :month_day) %>
               <% end %>
             </div>
           </div>

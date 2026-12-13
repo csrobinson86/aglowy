@@ -29,13 +29,32 @@
 
 en:
   hello: "Hello world"
+  # The shapes a date or time a person reads is written in, for l(value, format: :name) (I18n.l in models and forms).
+  # Every shape is under date.formats and time.formats both; the session and clock formats are only for a Time.
+  # strftime is only for machine formats: input values, the iCal feed and dates in AI prompts.
+  date:
+    formats:
+      <<: &day_formats
+        weekday: "%A"                       # Thursday
+        short_weekday: "%a"                 # Thu
+        short_weekday_day: "%a %-d"         # Thu 5
+        short_month: "%b"                   # Nov
+        month_day: "%B %-d"                 # November 5
+        short_month_day: "%b %-d"           # Nov 5
+        day_year: "%-d, %Y"                 # 5, 2026: the end of a range in one month
+        month_day_year: "%B %-d, %Y"        # November 5, 2026
+        short_month_day_year: "%b %-d, %Y"  # Nov 5, 2026
+        month_year: "%B %Y"                 # November 2026
+        weekday_month_day: "%A, %B %-d"     # Thursday, November 5
+        next_card: "%A, %b %-d"             # Thursday, Nov 5
+      # Rails' own short and long zero-pad the day: "Nov 05".
+      short: "%b %-d"
+      long: "%B %-d, %Y"
   time:
     formats:
+      <<: *day_formats
       session: "%a, %b %-d · %-l:%M %p"
       session_day: "%A, %B %-d, %Y"
-      next_session: "%A, %B %-d"
-      next_card: "%A, %b %-d"
-      session_breadcrumb: "%b %-d, %Y"
       step_study: "%a, %b %-d"
       clock: "%-l:%M"
       clock_with_meridiem: "%-l:%M %p"
