@@ -63,7 +63,7 @@ households or roles. The non-negotiables:
 ## Stack
 
 - Ruby 4.0.x / Rails 8.1
-- PostgreSQL with UUIDv7 primary keys
+- PostgreSQL 17 with UUIDv7 primary keys (development, CI and production on the same major version)
 - Devise for authentication
 - Pundit for authorization (household roles on `Membership`; platform staff via `identities.staff`)
 - Hotwire (Turbo + Stimulus) for frontend — no React, no HTMX, no GraphQL
