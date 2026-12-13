@@ -25,7 +25,7 @@ class FlashMessagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the application layout renders the flash first in main too" do
+  test "the focused layout renders the flash first in main too" do
     post signup_path, params: { signup: { name: "Nina New", email: "nina@example.com", password: "password123", household_name: "The New Family", time_zone: "London" } }
     follow_redirect!
 

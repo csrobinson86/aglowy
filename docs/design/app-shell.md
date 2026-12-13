@@ -68,8 +68,8 @@ changes when it does.
   into every household and onto every device they sign in on. It isn't a
   household setting, and a head can't set it for anyone else.
 - **One helper reads it.** `ApplicationHelper#color_mode` returns
-  `Current.user&.appearance || "auto"`. The `household`, `focused` and
-  `application` layouts use it. Signed out there's no person, so sign in, sign
+  `Current.user&.appearance || "auto"`. The `household` and `focused`
+  layouts use it. Signed out there's no person, so sign in, sign
   up and the password pages stay `auto`.
 - **Two layouts don't use it.** `meeting_helper` stays `dark` whatever the
   child chose (`docs/design/meeting-helper.md`). `design_system`, a
