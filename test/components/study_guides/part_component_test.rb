@@ -26,13 +26,17 @@ class StudyGuides::PartComponentTest < ViewComponent::TestCase
 
   test "the rows are each step's lists with a point, labelled in the card's order" do
     point = [ { "text" => "A point." } ]
+    note = [ { "paragraphs" => "1–3", "text" => "A note." } ]
+    comment = [ { "paragraph" => "2", "text" => "An idea." } ]
     {
       "talk" => [ { "jehovah" => point, "points" => point }, [ "Main points", "About Jehovah" ] ],
       "spiritual_gems" => [ {}, [ "Comment ideas" ] ],
       "bible_reading" => [ { "happens" => point, "teaches" => point, "apply" => point },
                            [ "What happens", "What it teaches about Jehovah", "How we can apply it" ] ],
+      "congregation_bible_study" => [ { "notes" => note, "jehovah" => point, "comments" => comment }, [ "Notes", "About Jehovah", "Comment ideas" ] ],
       "watchtower_study" => [ { "notes" => point, "jehovah" => point, "comments" => point }, [ "Notes", "About Jehovah", "Comment ideas" ] ],
-      "field_ministry" => [ { "apply" => point }, [ "How we can apply it" ] ]
+      "field_ministry" => [ { "apply" => point }, [ "How we can apply it" ] ],
+      "living" => [ { "apply" => point }, [ "How we can apply it" ] ]
     }.each do |step, (lists, labels)|
       render_part(step, **lists)
 
