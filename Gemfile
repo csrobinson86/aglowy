@@ -31,7 +31,7 @@ gem "view_component"
 # GitHub's Primer design system as ViewComponents. Pinned exactly: pre-1.0,
 # breaking changes land in patch releases. Keep in lockstep with the
 # @primer/view-components npm package. In maintenance mode since Feb 2026.
-gem "primer_view_components", "0.53.5"
+gem "primer_view_components", "0.54.0"
 
 # Lexxy, the rich-text editor for Action Text (session notes). Pinned exactly,
 # in lockstep with the @37signals/lexxy npm package.
