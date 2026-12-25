@@ -455,10 +455,10 @@
   resolved "https://registry.yarnpkg.com/@primer/behaviors/-/behaviors-1.11.0.tgz#f8b73ad2cc61ccc2688cd7f900d973cca514e4eb"
   integrity sha512-kDHtaw9kfCjPVT61eM731ftckhGyWiPX+OKmUccLN9sMFt9E6FXmsPAbny7O0RBxeW1Xj/NHNdbMEjYEg2dBYg==
 
-"@primer/css@22.3.3":
-  version "22.3.3"
-  resolved "https://registry.yarnpkg.com/@primer/css/-/css-22.3.3.tgz#d5a2936a24471f1344a06f1780f40ab5a451f137"
-  integrity sha512-PpWux+RXnqt2ub4F9NJ7JCc5e9VfWLJ9FEbN6wjJj+6XvVElcWw5aw/zW0cAyHmhzhkMqh4lT3WYw7gSRWPn7g==
+"@primer/css@22.3.5":
+  version "22.3.5"
+  resolved "https://registry.yarnpkg.com/@primer/css/-/css-22.3.5.tgz#662b2745222ae538c7a0805a227abaabfc746ce5"
+  integrity sha512-LoofCt4N6+ERDx27aFl5jPRv2A/RvNPAbzVt1Ct++7gvWbpqk2LA3UAS7d9B5oT/f2XF2BmhsSIgbmSEJJPSAg==
 
 "@primer/live-region-element@^0.8.0":
   version "0.8.1"
