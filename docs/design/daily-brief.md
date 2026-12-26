@@ -245,7 +245,7 @@ When `children` is among the plan's sections, the brief has a question to ask th
 
 ### On Home
 
-For the person: a "Your daily brief" card at the top of Home, with "Only you see this", the thread, the reading, the quality and the example, and "Open today's brief". Without a written brief it shows what the plan gives. No card when there's no plan or it's paused. Showing the card counts as seeing the brief (`brief.mark_seen`).
+For the person: a "Your daily brief" card at the top of Home, with the thread, the reading, the quality and the example, and "Open today's brief". Without a written brief it shows what the plan gives. No card when there's no plan or it's paused. Showing the card counts as seeing the brief (`brief.mark_seen`).
 
 ### Keep in Notes, and print
 

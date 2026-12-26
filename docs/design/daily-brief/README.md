@@ -14,4 +14,4 @@ Rendered at 2× from the approved mockup. `docs/design/daily-brief.md` says what
 | `brief-dark.png` | Today's brief, dark | BRIEF-01 |
 | `phone-brief.png` | Today's brief on a phone, with Morning and Evening at the bottom | BRIEF-01 |
 
-**Home cleanup (26 Dec):** `brief-home.png` still shows "About 10 minutes. This evening it has four questions to end the day." beside Open today's brief, and `brief-family.png` the closing line under Today's thought ("From Daniel's daily brief…") and the Mine heading. Home shows none of them; "Shared by" already names who shared it.
+**Home cleanup (26 Dec):** `brief-home.png` still shows "About 10 minutes. This evening it has four questions to end the day." beside Open today's brief, and `brief-family.png` the closing line under Today's thought ("From Daniel's daily brief…") and the Mine heading. Home shows none of them; "Shared by" already names who shared it. `brief-home.png` also shows "Only you see this" in the card's header; it's gone too (Casey, 26 Dec).

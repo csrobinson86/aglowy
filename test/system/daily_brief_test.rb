@@ -308,7 +308,6 @@ class DailyBriefSystemTest < ApplicationSystemTestCase
 
     within(".daily-brief-home-card") do
       assert_selector "h2", text: "Your daily brief"
-      assert_text "Only you see this"
       assert_text THREAD
       assert_text "Matthew 16:21-23"
       assert_text "Abraham and Moses"

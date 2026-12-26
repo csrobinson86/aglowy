@@ -21,7 +21,7 @@ class DailyBriefs::HomeCardComponentTest < ViewComponent::TestCase
     render_inline DailyBriefs::HomeCardComponent.new(brief:, href: HREF)
 
     assert_selector ".Box-header h2", text: "Your daily brief"
-    assert_selector ".Box-header", text: "Only you see this"
+    assert_no_text "Only you see this"
     assert_selector ".daily-brief-home-card__thread", text: "Patience is letting Jehovah's timing be Jehovah's timing"
     assert_fact "Reading", "Matthew 16:21-23"
     assert_fact "Quality", "Patience"
