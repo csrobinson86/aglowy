@@ -2,15 +2,9 @@
 <% resources = study_session.resources.with_attached_file.to_a %>
 
 <%= render(Primer::Beta::BorderBox.new(mb: 4)) do |box| %>
-  <% box.with_header(display: :flex, align_items: :center) do |header| %>
-    <% header.with_title(tag: :h2, flex: 1) { "Next family study" } %>
-    <%= render(Primer::Beta::Label.new) { study_session.family_study.repeat_label } %>
-  <% end %>
+  <% box.with_header { |header| header.with_title(tag: :h2) { "Next family study" } } %>
   <% box.with_body do %>
-    <p class="d-flex flex-items-center color-fg-muted mb-2">
-      <%= render(Primer::Beta::Octicon.new(icon: :calendar, mr: 2, flex_shrink: 0)) %>
-      <span><%= l(study_session.local_scheduled_at, format: :weekday_month_day) %> · <%= session_time_range(study_session) %></span>
-    </p>
+    <p class="color-fg-muted mb-2"><%= l(study_session.local_scheduled_at, format: :weekday_month_day) %> · <%= session_time_range(study_session) %></p>
     <% if study_session.topic.present? %>
       <%= render(Primer::Beta::Heading.new(tag: :h3, font_size: 3, classes: "wb-break-word")) { study_session.topic } %>
     <% else %>

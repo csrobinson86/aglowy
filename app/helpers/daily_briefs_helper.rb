@@ -14,9 +14,12 @@ module DailyBriefsHelper
     end
   end
 
+  # The writing has 3 or 4 evening questions (The reply).
+  NUMBER_WORDS = %w[ no one two three four ].freeze
+
   # "Four questions to end the day": the count follows the writing (This evening).
   def evening_title(count)
-    "#{DailyBriefs::HomeCardComponent::NUMBER_WORDS.fetch(count, count.to_s).capitalize} #{"question".pluralize(count)} to end the day"
+    "#{NUMBER_WORDS.fetch(count, count.to_s).capitalize} #{"question".pluralize(count)} to end the day"
   end
 
   # "6:00 PM", when the evening questions open in the person's zone.

@@ -37,7 +37,7 @@
     <% end %>
     <% layout.with_sidebar(width: :wide, col_placement: :end, row_placement: :end, classes: "daily-brief-page__side") do %>
       <%= render TodayComponent.new(household: Current.household, viewer: Current.user, meeting_helper: false,
-            manage_events: policy(Household::Event).create?, title: "Today in Aglowy", heading_tag: :h2, today: @today) %>
+            manage_events: policy(Household::Event).create?, title: "Today in Aglowy", today: @today) %>
       <% children = @brief.children_section %>
       <% if children %>
         <%= render "daily_briefs/children", brief: @brief, children:, today:, evening: @evening %>

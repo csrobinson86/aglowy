@@ -48,12 +48,11 @@ class DashboardTest < ApplicationSystemTestCase
     assert_button "New"
     assert_selector "h2", text: "Next family study"
     assert_selector "h2", text: "Family goals"
-    assert_selector "h2", text: "Mine · follows you to every household"
-    assert_selector "h3", text: "My goals"
-    assert_selector "h3", text: "Recent meeting notes"
+    assert_selector "h2", text: "My goals"
+    assert_selector "h2", text: "Recent meeting notes"
     assert_accessible
     capture_screens("home-full")
-    capture_screens("home-full-mine", scroll_to: ".household-home__aside h3")
+    capture_screens("home-full-mine", scroll_to: ".household-home__aside .today")
   end
 
   # The app shell hides its own sidebar below md with a selector that also reaches Home's right column;
@@ -66,7 +65,7 @@ class DashboardTest < ApplicationSystemTestCase
     visit household_root_url(household_id: households(:home))
 
     assert_selector "h2", text: "Family goals", visible: true
-    assert_selector "h3", text: "Recent meeting notes", visible: true
+    assert_selector "h2", text: "Recent meeting notes", visible: true
     assert_operator find("h2", text: "Family goals").rect.y, :>, find("h2", text: "Coming up").rect.y
   ensure
     cdp("Emulation.clearDeviceMetricsOverride")
@@ -79,7 +78,7 @@ class DashboardTest < ApplicationSystemTestCase
     visit household_root_url(household_id: households(:home))
 
     assert_selector "h2", text: "Family goals"
-    assert_selector "h3", text: "My goals"
+    assert_selector "h2", text: "My goals"
     assert_link "Read one Bible story each day"
     assert_no_link "Schedule a study"
     assert_accessible

@@ -7,9 +7,6 @@
 class DailyBriefs::HomeCardComponent < ApplicationComponent
   Fact = Data.define(:label, :value)
 
-  # The writing has 3 or 4 evening questions (The reply).
-  NUMBER_WORDS = %w[ no one two three four ].freeze
-
   attr_reader :brief, :href, :writing
 
   def initialize(brief:, href:)
@@ -24,14 +21,6 @@ class DailyBriefs::HomeCardComponent < ApplicationComponent
     [ (Fact.new("Reading", reading) if brief.section?(:reading)),
       (Fact.new("Quality", quality) if brief.quality_area),
       (Fact.new("Imitate their faith", examples) if brief.section?(:faith_example)) ].compact.select { it.value.present? }
-  end
-
-  # "About 10 minutes.", and the evening's questions when the writing has them. Nothing for the parts from the plan.
-  def note
-    return unless writing
-
-    questions = brief.evening_questions.size
-    [ "About 10 minutes.", ("This evening it has #{NUMBER_WORDS.fetch(questions, questions)} questions to end the day." if questions.positive?) ].compact.join(" ")
   end
 
   private

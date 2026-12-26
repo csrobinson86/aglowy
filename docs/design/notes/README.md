@@ -20,3 +20,5 @@ Rendered at 2× from the approved mockup. `docs/design/notes.md` says what each 
 | `notes-meeting-notes-weeks.png` | The Meeting notes tab's main area with Earlier a week at a time: the newest week open, the rest closed (the app sidebar is unchanged) | NOTES-01, #442 |
 | `notes-meeting-notes-weeks-dark.png` | The same, dark | NOTES-01, #442 |
 | `phone-notes-meeting-notes-weeks.png` | Earlier a week at a time on a phone | NOTES-01, #442 |
+
+**Home cleanup (26 Dec):** `home-pinned-notes.png` shows the Mine column under a "Mine · follows you to every household" heading, with Pinned notes as an `h3`. The heading is gone and the box titles are `h2`s (`docs/design/app-shell/README.md`, Home cleanup).
