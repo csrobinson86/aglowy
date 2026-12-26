@@ -5,8 +5,8 @@
 # with no title has nothing to show and isn't drawn. Everything in it is the plan's own words, escaped.
 class DailyBriefs::SectionComponent < ApplicationComponent
   # A link to read at its source opens in a new tab; one to another part of the brief (external: false) doesn't.
-  Link = Data.define(:text, :href, :note, :external) do
-    def initialize(text:, href:, note: nil, external: true) = super
+  Link = Data.define(:text, :href, :external) do
+    def initialize(text:, href:, external: true) = super
   end
 
   # A note is Aglowy's own line under the row, never the AI's: a linked goal's next step.

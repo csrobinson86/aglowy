@@ -23,12 +23,10 @@ class DailyBriefs::SectionComponentTest < ViewComponent::TestCase
 
   test "a section with a link" do
     render_inline DailyBriefs::SectionComponent.new(kicker: "Daily text", title: "Tuesday, November 17",
-      link: DailyBriefs::SectionComponent::Link.new(text: "Open today's text on wol.jw.org", href: "https://wol.jw.org/en/wol/dt/r1/lp-e/2026/11/17",
-                                                    note: "the text and its comment are read there"))
+      link: DailyBriefs::SectionComponent::Link.new(text: "Open today's text on wol.jw.org", href: "https://wol.jw.org/en/wol/dt/r1/lp-e/2026/11/17"))
 
     assert_link "Open today's text on wol.jw.org", href: "https://wol.jw.org/en/wol/dt/r1/lp-e/2026/11/17"
     assert_selector "a[target=_blank][rel~=noopener]"
-    assert_text "the text and its comment are read there"
     assert_no_selector "dl"
   end
 
@@ -36,17 +34,17 @@ class DailyBriefs::SectionComponentTest < ViewComponent::TestCase
     reference = Bible::Reference.parse("Galatians 5:22, 23")
 
     render_inline DailyBriefs::SectionComponent.new(kicker: "Qualities to focus on", title: "Patience, Mildness", rows: [
-      Row.new(label: "From your week", text: "Tuesday's qualities.", references: [ reference, Bible::Reference.parse("Colossians 3:12") ])
+      Row.new(label: "Scriptures", text: nil, references: [ reference, Bible::Reference.parse("Colossians 3:12") ])
     ])
 
     assert_link "Galatians 5:22, 23", href: reference.jw_url
     assert_link "Colossians 3:12"
-    assert_selector "dd", text: /Tuesday's qualities\.\s+Galatians 5:22, 23/
+    assert_selector "dd", text: /\A\s*Galatians 5:22, 23\s*; Colossians 3:12\s*\z/
   end
 
   test "a section with nothing to show renders nothing" do
     render_inline DailyBriefs::SectionComponent.new(kicker: "Imitate their faith", title: nil, rows: [
-      Row.new(label: "From your week", text: "Tuesday's examples.")
+      Row.new(label: "For me", text: "Trust Jehovah's timing.")
     ])
 
     assert_no_selector "section"

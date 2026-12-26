@@ -98,7 +98,7 @@ class DailyBriefs::BriefComponentTest < ViewComponent::TestCase
 
     notes = ->(writing, id) { section(brief, writing, id).rows.to_h { [ it.label, it.note ] }.compact }
 
-    assert_equal({ "From your week" => "Your goal: Be more patient" }, notes.(nil, "daily-brief-quality"))
+    assert_equal({ "Scriptures" => "Your goal: Be more patient" }, notes.(nil, "daily-brief-quality"))
     assert_equal({ "One way today" => "Your goal: Be more patient" }, notes.(written, "daily-brief-quality"))
     assert_equal({ "Think about" => "Your goal: Be more patient" }, notes.(nil, "daily-brief-appreciation"))
     assert_equal({ "Think about" => "Your goal: Be more patient" }, notes.(written, "daily-brief-appreciation"))

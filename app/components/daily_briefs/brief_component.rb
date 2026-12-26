@@ -39,7 +39,7 @@ class DailyBriefs::BriefComponent < ApplicationComponent
     def daily_text_section
       text = written(:daily_text)
       DailyBriefs::SectionComponent.new(kicker: "Daily text", title: text&.dig("reference") || l(brief.on, format: :weekday_month_day),
-        link: brief_link("Open #{text ? "today's text" : "the Daily text"} on wol.jw.org", brief.daily_text_url, "the text and its comment are read there"),
+        link: brief_link("Open #{text ? "today's text" : "the Daily text"} on wol.jw.org", brief.daily_text_url),
         rows: text ? [ brief_row("What's happening", text["happening"]), brief_row("What it teaches me about Jehovah", text["teaches"]),
                        brief_row("How I can use it today", text["apply"], brief_references(text["apply_scripture"])) ] : [])
     end
@@ -48,9 +48,9 @@ class DailyBriefs::BriefComponent < ApplicationComponent
       day = brief.day
       if (reading = written(:reading))
         chapter = passage_chapter(reading["passage"])
-        DailyBriefs::SectionComponent.new(kicker: [ "Bible reading", ("from #{day.reading}" if day.reading.present?) ].compact.join(" · "),
+        DailyBriefs::SectionComponent.new(kicker: "Bible reading",
           id: "daily-brief-reading", title: [ reading["passage"], reading["title"] ].compact.join(" · ").presence || day.reading.presence || "Today's reading",
-          link: (brief_link("Read #{chapter} on jw.org", chapter.jw_url, "what to look for as you read:") if chapter),
+          link: (brief_link("Read #{chapter} on jw.org", chapter.jw_url) if chapter),
           rows: Array(reading["look_for"]).map { brief_row(verses_label(it["verses"]), it["text"]) })
       else
         DailyBriefs::SectionComponent.new(kicker: "Bible reading", title: day.reading, id: "daily-brief-reading", rows: [
@@ -70,7 +70,7 @@ class DailyBriefs::BriefComponent < ApplicationComponent
       else
         topic = brief.topic_for(area)
         DailyBriefs::SectionComponent.new(kicker: area.name, title: topic || area.name, id: "daily-brief-quality",
-          rows: [ brief_row("From your week", topic ? "#{brief.day.name}'s qualities." : area.gives, area.scripture_references, note:) ])
+          rows: [ topic ? brief_row("Scriptures", nil, area.scripture_references, note:) : brief_row("From your plan", area.gives, area.scripture_references, note:) ])
       end
     end
 
@@ -106,8 +106,7 @@ class DailyBriefs::BriefComponent < ApplicationComponent
           title: writing.faith_example_names || brief.day.examples.presence || "For me",
           rows: Array(faith["examples"]).map { brief_row(it["name"], it["lesson"], brief_references(it["scriptures"])) } + [ brief_row("For me", faith["for_me"]) ])
       else
-        DailyBriefs::SectionComponent.new(kicker: "Imitate their faith", title: brief.day.examples, id: "daily-brief-faith",
-          rows: [ brief_row("From your week", "#{brief.day.name}'s examples.") ])
+        DailyBriefs::SectionComponent.new(kicker: "Imitate their faith", title: brief.day.examples, id: "daily-brief-faith", rows: [])
       end
     end
 
@@ -125,8 +124,8 @@ class DailyBriefs::BriefComponent < ApplicationComponent
       DailyBriefs::SectionComponent::Row.new(label:, text:, references:, note:)
     end
 
-    def brief_link(text, href, note)
-      DailyBriefs::SectionComponent::Link.new(text:, href:, note:)
+    def brief_link(text, href)
+      DailyBriefs::SectionComponent::Link.new(text:, href:)
     end
 
     # The references in a writing's scripture field, one or several separated by semicolons. The checks kept only ones

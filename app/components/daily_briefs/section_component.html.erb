@@ -4,7 +4,6 @@
   <% if link %>
     <p class="mt-2 mb-0">
       <%= render(Primer::Beta::Link.new(href: link.href, target: ("_blank" if link.external), rel: ("noopener" if link.external), underline: true)) { link.text } %>
-      <% if link.note %><span class="color-fg-muted"> · <%= link.note %></span><% end %>
     </p>
   <% end %>
   <% if rows.any? %>

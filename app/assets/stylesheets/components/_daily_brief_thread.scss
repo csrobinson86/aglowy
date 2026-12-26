@@ -1,10 +1,9 @@
 // Today's thread at the top of a written brief (docs/design/daily-brief.md, The brief; frame brief-today.png): a muted
-// box with an accent edge, the thread in large type, and the day's flow under it, each step after an arrow.
+// box, the thread in large type, and the day's flow under it, each step after an arrow.
 .daily-brief-thread {
   padding: var(--base-size-16) var(--base-size-24);
   background-color: var(--bgColor-muted);
   border: var(--borderWidth-thin) solid var(--borderColor-default);
-  border-left: var(--borderWidth-thicker) solid var(--borderColor-accent-emphasis);
   border-radius: var(--borderRadius-medium);
 }
 
