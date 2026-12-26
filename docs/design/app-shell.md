@@ -147,6 +147,8 @@ changes when it does.
 4. **Mine group:** Daily brief (`docs/design/daily-brief.md`, heads and adults), Today's meeting, Personal study (`docs/design/personal-study.md`), Notes (`docs/design/notes.md`, whose tabs hold notes, meeting notes and bookmarks), Meeting parts (`docs/design/meeting-parts.md`), My goals. These follow the person between households (`docs/design/users.md`), which is why they're grouped apart.
 5. **Footer:** Notifications with its unread counter, once NOTIFY-01 adds it (`docs/design/notifications.md`, The sidebar), then Settings, for everyone (`docs/design/settings.md`; it replaced Household settings and the link on the person's name in SETTINGS-01), then the person's initial and name with a Sign out button.
 
+From `md` up the sidebar is one window tall and stays put while the page scrolls. When the window is too short for every item, only the two groups scroll, between the switcher and the footer, so Notifications, Settings and Sign out are always on screen (Casey, 26 Dec).
+
 **Main**
 
 1. Flash messages, then the impersonation banner when staff are impersonating.

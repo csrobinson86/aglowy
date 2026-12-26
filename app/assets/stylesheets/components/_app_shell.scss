@@ -1,11 +1,32 @@
 @use "sass:map";
 @use "@primer/css/support/variables/layout" as primer;
 
-// From md up the shell fills the window, so the sidebar footer sits at the
-// bottom. Below md the sidebar is hidden and the top bar takes its place.
+// From md up the shell fills the window, and the sidebar is one window tall
+// and stays put while the page scrolls. Only its nav list scrolls, so the
+// switcher and the footer (Notifications, Settings, Sign out) are always on
+// screen. Below md the sidebar is hidden and the top bar takes its place.
 .app-shell {
   @media (min-width: map.get(primer.$breakpoints, md)) {
     min-height: 100vh;
+
+    > .Layout-sidebar {
+      position: sticky;
+      top: 0;
+      align-self: start;
+      height: 100dvh;
+    }
+
+    // Primer draws the selected item's bar 8px left of the list, which the
+    // scroller would clip, so it reaches into the sidebar's padding.
+    .app-shell__nav {
+      flex: 1 1 auto;
+      margin-inline: calc(-1 * var(--base-size-8));
+      padding-inline: var(--base-size-8);
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--borderColor-default) transparent;
+    }
   }
 }
 
