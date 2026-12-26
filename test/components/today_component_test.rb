@@ -24,7 +24,7 @@ class TodayComponentTest < ViewComponent::TestCase
 
     render_today
 
-    assert_selector ".Box-header h3", text: "Today"
+    assert_selector ".Box-header h2", text: "Today"
     assert_selector ".Box-header", text: "Tuesday, November 17"
     assert_equal [ "Daily Bible reading", "Field service", "Personal study", "Family study", "Midweek meeting" ],
                  page.all(".today__item .calendar-item__title").map { it.text.strip }
@@ -65,7 +65,7 @@ class TodayComponentTest < ViewComponent::TestCase
   test "the empty state" do
     render_today
 
-    assert_selector ".Box-header h3", text: "Today"
+    assert_selector ".Box-header h2", text: "Today"
     assert_text "Nothing on your calendar today."
     assert_no_selector ".today__item"
     assert_link "Open calendar"

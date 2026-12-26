@@ -92,7 +92,7 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select ".blankslate", count: 0
     assert_select ".Box", text: /Next family study/ do
-      assert_select ".Box-header .Label", "Weekly on #{weekly.starts_on.strftime("%A")}s"
+      assert_select ".Box-header .Label", count: 0
       assert_select "h3", "Topic not chosen yet"
       assert_select "a[href='#{session_path(family_study_sessions(:weekly_next))}']", "Open study"
     end
@@ -263,9 +263,7 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".Subhead a[href='#{new_household_family_study_path(household_id: households(:home))}']", "Family study"
   end
 
-  test "family goals: at most 3 active ones are listed, set by whom and since when; completed or archived ones are not" do
-    households(:home).update_column(:time_zone, "Auckland")
-    goals(:gospels).update_column(:created_at, Time.utc(2026, 8, 31, 20))
+  test "family goals: at most 3 active ones are listed, with who set them; completed or archived ones are not" do
     later = add_goals(households(:home), 3)
     sign_in identities(:spouse)
 
@@ -274,7 +272,7 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".Box", text: /Family goals/ do
       assert_select ".Box-row", count: 3
       assert_select ".Box-row a[href='#{goal_path(goals(:gospels))}']", "Read the four Gospels together"
-      assert_select ".Box-row .f6.color-fg-muted", "Set by Sam · since September 1"
+      assert_select ".Box-row .f6.color-fg-muted", "Set by Sam"
       assert_select ".Box-row a[href='#{goal_path(later.first)}']"
       assert_select ".Box-row a[href='#{goal_path(later.second)}']"
       assert_select "a[href='#{goal_path(later.third)}']", count: 0
@@ -311,7 +309,6 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
 
     get household_root_path(household_id: households(:home))
 
-    assert_select "h2", "Mine · follows you to every household"
     assert_select ".Box", text: /My goals/ do
       assert_select ".Box-row a", count: 3
       mine.first(3).each { assert_select ".Box-row a[href='#{goal_path(it)}']", it.title }
@@ -365,7 +362,7 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
 
     get household_root_path(household_id: households(:home))
 
-    assert_select "main .Layout-sidebar h3", text: /\A(My goals|Pinned notes|Recent meeting notes)\z/ do |headings|
+    assert_select "main .Layout-sidebar h2", text: /\A(My goals|Pinned notes|Recent meeting notes)\z/ do |headings|
       assert_equal [ "My goals", "Pinned notes", "Recent meeting notes" ], headings.map(&:text)
     end
     assert_select ".Box", text: /Pinned notes/ do
@@ -388,7 +385,7 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
     get household_root_path(household_id: households(:home))
 
     assert_two_columns
-    assert_select "main .Layout-sidebar h3", "Pinned notes"
+    assert_select "main .Layout-sidebar h2", "Pinned notes"
   end
 
   test "a person with notes but none pinned: no Pinned notes section" do
@@ -396,8 +393,8 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
 
     get household_root_path(household_id: households(:home))
 
-    assert_select "main .Layout-sidebar h3", "Recent meeting notes"
-    assert_select "main h3", text: "Pinned notes", count: 0
+    assert_select "main .Layout-sidebar h2", "Recent meeting notes"
+    assert_select "main h2", text: "Pinned notes", count: 0
     assert_select "main", text: /Daniel 2 image/, count: 0
   end
 
@@ -407,7 +404,7 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
 
     get household_root_path(household_id: households(:home))
 
-    assert_select "main h3", text: "Pinned notes", count: 0
+    assert_select "main h2", text: "Pinned notes", count: 0
     assert_select "main", text: /Comfort for someone grieving/, count: 0
     assert_select "a[href*='#{personal_notes(:spouse_grieving).id}']", count: 0
   end
@@ -892,9 +889,8 @@ class DashboardsControllerTest < ActionDispatch::IntegrationTest
       assert_select "main .Layout-main", text: /Next family study/
       assert_select "main .Layout-sidebar" do
         assert_select "h2", "Family goals"
-        assert_select "h2", "Mine · follows you to every household"
-        assert_select "h3", "My goals"
-        assert_select "h3", "Recent meeting notes"
+        assert_select "h2", "My goals"
+        assert_select "h2", "Recent meeting notes"
       end
     end
 

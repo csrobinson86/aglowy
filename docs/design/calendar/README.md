@@ -17,3 +17,5 @@ Rendered at 2× from the approved mockup. `docs/design/calendar.md` says what ea
 The days are drawn as toggle buttons in `calendar-new-time.png`; build them as a Primer check box group. `home-today.png` uses the older Home with "Coming up"; only the Today box is new.
 
 **Changed since the frames (Casey, 21 Nov):** `calendar-week.png`, `calendar-dark.png`, `calendar-month.png`, `calendar-child.png` and `phone-calendar.png` show "Add my time" and "Add household event" (or the phone's "Add" menu) in the header. It's now one "New" menu with My time and Household event (`docs/design/calendar.md`, The page). The dialogs keep their titles, "Add my time" and "Add household event". The design doc wins.
+
+**Home cleanup (26 Dec):** `home-today.png` still shows the "Mine · follows you to every household" heading, "since <date>" on a family goal and the repeat Label in Next family study. Home no longer shows them (`docs/design/app-shell/README.md`, Home cleanup), and Today's title is an `h2`.

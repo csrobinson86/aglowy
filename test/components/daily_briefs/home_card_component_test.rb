@@ -27,7 +27,6 @@ class DailyBriefs::HomeCardComponentTest < ViewComponent::TestCase
     assert_fact "Quality", "Patience"
     assert_fact "Imitate their faith", "Abraham and Moses"
     assert_link "Open today's brief", href: HREF
-    assert_text "About 10 minutes. This evening it has four questions to end the day."
   end
 
   test "with the parts from the plan only: what the plan gives for today and no thread" do
@@ -41,7 +40,6 @@ class DailyBriefs::HomeCardComponentTest < ViewComponent::TestCase
     assert_fact "Quality", "Patience, Mildness"
     assert_fact "Imitate their faith", "Abraham, Moses"
     assert_link "Open today's brief", href: HREF
-    assert_no_text "About 10 minutes"
   end
 
   test "a writing that isn't written yet shows the parts from the plan" do

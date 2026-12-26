@@ -7,10 +7,10 @@
 class DailyBriefs::SharedThoughtComponent < ApplicationComponent
   with_collection_parameter :brief
 
-  attr_reader :brief, :household
+  attr_reader :brief
 
-  def initialize(brief:, household:)
-    @brief, @household, @writing = brief, household, brief.writing
+  def initialize(brief:)
+    @brief, @writing = brief, brief.writing
   end
 
   def thread

@@ -15,7 +15,7 @@ class DailyBriefs::SharedThoughtComponentTest < ViewComponent::TestCase
   test "the thread, the reading link and the children's box, shared by its owner" do
     daily_brief_writing(@brief, status: "written", result: @result)
 
-    render_inline DailyBriefs::SharedThoughtComponent.new(brief: @brief, household: households(:home))
+    render_inline DailyBriefs::SharedThoughtComponent.new(brief: @brief)
 
     assert_selector ".Box-header h2", text: "Today's thought"
     assert_selector ".Box-header .Label", text: "Shared by Hannah Head"
@@ -26,13 +26,12 @@ class DailyBriefs::SharedThoughtComponentTest < ViewComponent::TestCase
     assert_text "Ask them"
     assert_text @result.dig("children", "ask")
     assert_text @result.dig("children", "today")
-    assert_text "From Hannah Head's daily brief, shared with The Head Family for today. The rest of the brief stays private."
   end
 
   test "none of the other sections' text is in the output" do
     daily_brief_writing(@brief, status: "written", result: @result)
 
-    render_inline DailyBriefs::SharedThoughtComponent.new(brief: @brief, household: households(:home))
+    render_inline DailyBriefs::SharedThoughtComponent.new(brief: @brief)
 
     other_text(@result.except("thread", "reading", "children")).each { assert_no_text it }
     [ @result.dig("reading", "title"), *@result.dig("reading", "look_for").pluck("text") ].each { assert_no_text it }
@@ -41,7 +40,7 @@ class DailyBriefs::SharedThoughtComponentTest < ViewComponent::TestCase
   test "without the reading or the children's box, only the thread" do
     daily_brief_writing(@brief, status: "written", result: { "thread" => "Only a thread." })
 
-    render_inline DailyBriefs::SharedThoughtComponent.new(brief: @brief, household: households(:home))
+    render_inline DailyBriefs::SharedThoughtComponent.new(brief: @brief)
 
     assert_selector ".shared-thought__thread", text: "Only a thread."
     assert_no_text "Reading:"
@@ -51,7 +50,7 @@ class DailyBriefs::SharedThoughtComponentTest < ViewComponent::TestCase
   test "a children's box the checks left empty isn't drawn" do
     daily_brief_writing(@brief, status: "written", result: { "thread" => "A thread.", "children" => { "ask" => "", "today" => "" } })
 
-    render_inline DailyBriefs::SharedThoughtComponent.new(brief: @brief, household: households(:home))
+    render_inline DailyBriefs::SharedThoughtComponent.new(brief: @brief)
 
     assert_no_selector "h3", text: "For the children"
   end

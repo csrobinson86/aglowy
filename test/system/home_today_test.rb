@@ -17,7 +17,7 @@ class HomeTodayTest < ApplicationSystemTestCase
     visit household_root_url(household_id: households(:home))
 
     within ".today" do
-      assert_selector "h3", text: "Today"
+      assert_selector "h2", text: "Today"
       assert_text "Tuesday, November 17"
       assert_selector ".calendar-item--study", text: "Proverbs 3"
 

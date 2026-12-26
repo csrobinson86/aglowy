@@ -17,11 +17,6 @@
         <% end %>
       </dl>
     <% end %>
-    <div class="d-flex flex-column flex-md-row flex-md-items-center">
-      <%= render(Primer::Beta::Button.new(tag: :a, href:, block: true, classes: "width-md-auto flex-shrink-0")) { "Open today's brief" } %>
-      <% if note %>
-        <p class="f6 color-fg-muted mt-2 mt-md-0 ml-md-3 mb-0"><%= note %></p>
-      <% end %>
-    </div>
+    <%= render(Primer::Beta::Button.new(tag: :a, href:, block: true, classes: "width-md-auto")) { "Open today's brief" } %>
   <% end %>
 <% end %>
