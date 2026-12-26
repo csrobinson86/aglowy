@@ -21,7 +21,7 @@ class StudyGuidePageTest < ApplicationSystemTestCase
     within("nav[aria-label='Main']") { click_link "Study guide" }
 
     assert_selector "h1", text: "Study guide"
-    assert_text "Week of November 16–22, 2026 · Lamentations 1–2 · Only you see this."
+    assert_selector ".Subhead-description", exact_text: "Week of November 16–22, 2026 · Lamentations 1–2"
     assert_selector ".SegmentedControl a[aria-current='true']", text: "Midweek"
     assert_link "My meeting notes"
     assert_text "AI wrote this from this week's program on jw.org, in its own words, with links. Check each point against its page."
@@ -67,7 +67,7 @@ class StudyGuidePageTest < ApplicationSystemTestCase
     click_link "Weekend"
 
     assert_selector ".SegmentedControl a[aria-current='true']", text: "Weekend"
-    assert_text "Week of November 16–22, 2026 · Watchtower Study · Only you see this."
+    assert_selector ".Subhead-description", exact_text: "Week of November 16–22, 2026 · Watchtower Study"
     assert_selector "h2", text: "What this study teaches us about Jehovah"
     within(".study-guide-part", text: "Watchtower Study · 60 min.") { assert_selector "h2", text: "Be Patient at Home" }
     assert_no_text "Keep Hoping in Jehovah"

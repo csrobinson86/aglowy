@@ -24,7 +24,7 @@ class DailyBriefSystemTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Daily brief"
     assert_selector "aside nav [aria-current=page]", text: "Daily brief"
     today = users(:head).today
-    assert_text "#{today.strftime("%A, %B %-d")} · Only you see this."
+    assert_selector ".Subhead-description", exact_text: today.strftime("%A, %B %-d")
     assert_link "Open the Daily text on wol.jw.org", href: "https://wol.jw.org/en/wol/dt/r1/lp-e/#{today.year}/#{today.month}/#{today.day}"
     assert_selector "h2", text: "From your plan"
     assert_link "1 Timothy 3:8-13"

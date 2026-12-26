@@ -16,7 +16,7 @@
       <%= render(Primer::Beta::Button.new(tag: :a, href: household_meeting_notes_path)) { "My meeting notes" } %>
     <% end %>
     <% subhead.with_description do %>
-      <%= [ study_guide.display_week, (meeting == "weekend" ? "Watchtower Study" : study_guide.reading), "Only you see this." ].compact.join(" · ") %>
+      <%= [ study_guide.display_week, (meeting == "weekend" ? "Watchtower Study" : study_guide.reading) ].compact.join(" · ") %>
     <% end %>
   <% end %>
 <% end %>

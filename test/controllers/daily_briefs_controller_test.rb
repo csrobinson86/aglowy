@@ -85,7 +85,7 @@ class DailyBriefsControllerTest < ActionDispatch::IntegrationTest
     assert_select "title", "Daily brief · The Head Family · Aglowy"
     assert_select "h1", /Daily brief/
     assert_select "h1 .Label", "Private"
-    assert_select "main", text: /Tuesday, November 17 · Only you see this./
+    assert_select ".Subhead-description", "Tuesday, November 17"
     assert_select "a[href=?]", household_daily_brief_plan_path(household_id: @home), "Your plan"
     assert_select "a[href=?]", brief.daily_text_url, "Open the Daily text on wol.jw.org"
     assert_select "h2", "Matthew – John"
